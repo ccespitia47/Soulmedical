@@ -633,6 +633,46 @@ Pasadas las 48 h sin incidentes → apagar el viejo (o dejarlo apagado con disco
 
 ---
 
+## Paso 13 — Desplegar una actualización (checklist)
+
+Cada vez que se publiquen cambios del código en este server. El orden importa: **las migraciones van antes de reiniciar el backend**, porque el backend corre con `synchronize: false` y `migrationsRun: false` (no crea tablas ni columnas solo). Si se reinicia sin migrar, los endpoints que usan la tabla nueva fallan con 500.
+
+```powershell
+cd D:\SoulForms\app\Soulmedical
+
+# 0. Backup antes de tocar la BD (script del paso 9b)
+& D:\SoulForms\app\scripts\backup-dbs.ps1
+
+# 1. Backend: dependencias, build y migraciones pendientes
+cd backend
+npm ci
+npm run build
+npm run migration:show     # [ ] = pendiente, [X] = aplicada
+npm run migration:run      # aplica solo las pendientes; si no hay, no hace nada
+npm run migration:show     # confirmar que todas quedaron en [X]
+
+# 2. Reiniciar el backend y verificar
+nssm restart SoulFormsBackend
+nssm status SoulFormsBackend
+Get-Content .\logs\backend.log -Tail 30
+
+# 3. Frontend (Caddy sirve dist\ directo, no hace falta reiniciarlo)
+cd ..
+npm ci
+npm run build
+```
+
+- [ ] Backup hecho.
+- [ ] `migration:show` sin pendientes.
+- [ ] `SoulFormsBackend` en `SERVICE_RUNNING` y sin errores en el log.
+- [ ] Login y carga de un formulario OK en https://soulforms.com.co (Ctrl+F5).
+
+> `migration:run` lee las credenciales de `backend\.env` (`DB_*`). Si una migración falla, el backend sigue con el esquema anterior: **no reiniciar**, revisar el error y, si hace falta, `npm run migration:revert` (deshace solo la última).
+>
+> El backup es el mismo script de la tarea programada (paso 9b).
+
+---
+
 ## Troubleshooting común
 
 | Síntoma | Causa | Fix |
