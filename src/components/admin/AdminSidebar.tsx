@@ -3,6 +3,8 @@ import type { AuthUser } from "../../types/auth.types";
 import { userHasPermission } from "../../types/auth.types";
 import { useTheme } from "../../context/ThemeContext";
 import MyTwoFactorButton from "../auth/MyTwoFactorButton";
+import MyNotificationsButton from "../pwa/MyNotificationsButton";
+import InstallAppButton from "../pwa/InstallAppButton";
 import EditMyProfileModal from "../auth/EditMyProfileModal";
 import Avatar from "../common/Avatar";
 import Icon from "../common/Icon";
@@ -208,6 +210,8 @@ export default function AdminSidebar({
         </button>
 
         <MyTwoFactorButton />
+        <MyNotificationsButton />
+        <InstallAppButton />
 
         <button
           onClick={onLogout}

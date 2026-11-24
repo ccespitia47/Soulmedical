@@ -8,6 +8,12 @@ import MyTasksList from "../components/userapp/MyTasksList";
 import MySubmissionsList from "../components/userapp/MySubmissionsList";
 import MyDraftsList from "../components/userapp/MyDraftsList";
 import MyTwoFactorButton from "../components/auth/MyTwoFactorButton";
+import MyNotificationsButton from "../components/pwa/MyNotificationsButton";
+import InstallAppButton from "../components/pwa/InstallAppButton";
+
+// Mismo estilo que "Mi doble factor" en el sidebar oscuro de la vista App.
+const SIDEBAR_BTN =
+  "mb-2 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-semibold text-white/70 transition-colors hover:bg-white/10 hover:text-white";
 import Icon from "../components/common/Icon";
 import EntityIcon from "../components/common/EntityIcon";
 import Avatar from "../components/common/Avatar";
@@ -206,9 +212,9 @@ export default function UserAppPage({ user, onFillForm, onLogout, onSwitchToAdmi
               </div>
             </div>
           </div>
-          <MyTwoFactorButton
-            className="mb-2 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-semibold text-white/70 transition-colors hover:bg-white/10 hover:text-white"
-          />
+          <MyTwoFactorButton className={SIDEBAR_BTN} />
+          <MyNotificationsButton className={SIDEBAR_BTN} />
+          <InstallAppButton className={SIDEBAR_BTN} />
           <button
             onClick={onLogout}
             className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-red-500/20 bg-red-500/10 px-3 py-1.5 text-[11px] font-semibold text-red-300 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-red-500/20 hover:shadow-[0_8px_18px_-8px_rgba(239,68,68,0.6)]"

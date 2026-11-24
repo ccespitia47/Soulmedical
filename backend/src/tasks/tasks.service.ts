@@ -7,6 +7,7 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -21,6 +22,7 @@ import type {
 import { SubmissionsService } from '../submissions/submissions.service';
 import { FormsService } from '../forms/forms.service';
 import { UsersService } from '../users/users.service';
+import { PushService } from '../push/push.service';
 import type {
   TaskSummaryDto,
   TaskSummaryPageDto,
@@ -46,6 +48,8 @@ export class TasksService {
     private readonly submissionsService: SubmissionsService,
     private readonly formsService: FormsService,
     private readonly usersService: UsersService,
+    // Opcional: los specs construyen el service sin push.
+    @Optional() private readonly pushService?: PushService,
   ) {}
 
   /**
@@ -1297,6 +1301,20 @@ export class TasksService {
     </div>
   </div>
 </body></html>`;
+        // Push a la app instalada si el destinatario es usuario de SoulForms
+        // y activó avisos. No se espera y no afecta el envío del correo.
+        // Texto genérico porque se ve en la pantalla bloqueada. La URL es la
+        // raíz (pide sesión → "Mis tareas") y NO el link /task/<token>, que
+        // abre el formulario sin login: en una tablet compartida cualquiera
+        // podría abrirlo desde la notificación.
+        void this.pushService
+          ?.sendToEmail(r.email, {
+            title: 'Tarea pendiente',
+            body: `Tienes un formulario por diligenciar (paso ${stepIndex + 1} de ${totalSteps}).`,
+            url: '/',
+            tag: `task-${String(task._id)}`,
+          })
+          .catch((err) => this.logger.error(`Push de tarea falló: ${String(err)}`));
         try {
           await this.emailService.sendEmail({
             subject: `📋 Tarea: ${task.title} — Paso ${stepIndex + 1} de ${totalSteps}`,

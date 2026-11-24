@@ -5,6 +5,10 @@ import App from "./App.tsx";
 import { ThemeProvider } from "./context/ThemeContext.tsx";
 import GlobalErrorBoundary from "./components/common/GlobalErrorBoundary";
 import "./index.css";
+import { initPwaListeners } from "./store/usePwaStore";
+
+// Captura "beforeinstallprompt" lo antes posible para el botón "Instalar app".
+initPwaListeners();
 
 // Migración: el viejo useUsersStore persistía contraseñas en localStorage.
 // La nueva versión es solo caché en memoria. Limpiamos cualquier residuo.

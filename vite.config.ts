@@ -55,6 +55,10 @@ export default defineConfig({
         globPatterns: [],
         navigateFallback: null,
         sourcemap: false,
+        // Manejadores de push y clic en la notificación (public/push-sw.js).
+        // El ?v= fuerza a los navegadores a bajar la versión nueva: subirlo
+        // cada vez que cambie push-sw.js.
+        importScripts: ['/push-sw.js?v=1'],
       },
       // Necesario porque en producción soulforms.com.co corre `npm run dev`
       // detras de Caddy (reverse_proxy a localhost:5173), no un build

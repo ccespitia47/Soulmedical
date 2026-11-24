@@ -20,6 +20,7 @@ import { AuditHistoryModule } from './audit-history/audit-history.module';
 import { ReportsModule } from './reports/reports.module';
 import { dataSourceOptions } from './data-source';
 import {TasksModule} from './tasks/tasks.module';
+import { PushModule } from './push/push.module';
 
 @Module({
   imports: [
@@ -51,6 +52,7 @@ import {TasksModule} from './tasks/tasks.module';
     ReportsModule,
     TasksModule,
     ExcelModule,
+    PushModule,
   ],
   providers: [
     {

@@ -3,6 +3,7 @@ import { useAuthStore } from "../store/useAuthStore";
 import { ROLE_PERMISSIONS } from "../types/auth.types";
 import { useAuthRestore } from "../hooks/useAuthRestore";
 import { useIdleLogout } from "../hooks/useIdleLogout";
+import { usePushKeySync } from "../hooks/usePushKeySync";
 import ProtectedRoute from "./ProtectedRoute";
 import AuthTransitionLayout from "./routes/AuthTransitionLayout";
 import LoginRoute from "./routes/LoginRoute";
@@ -33,6 +34,8 @@ export default function AppRouter() {
   const { ready, user } = useAuthRestore();
   // Cierre por inactividad de 30 min, solo cuando hay usuario logueado.
   useIdleLogout(!!user);
+  // Renueva en silencio la suscripción push si las claves cambiaron.
+  usePushKeySync(!!user);
   if (!ready) return null;
 
   return (

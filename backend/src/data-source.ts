@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { User } from './users/user.entity';
 import { AdminAction } from './admin-audit/admin-action.entity';
+import { PushSubscription } from './push/push-subscription.entity';
 
 /**
  * Opciones del DataSource compartidas entre la app NestJS y la CLI de TypeORM.
@@ -17,7 +18,7 @@ export const dataSourceOptions: DataSourceOptions = {
   username: process.env.DB_USERNAME || 'postgres',
   password: process.env.DB_PASSWORD || 'postgres',
   database: process.env.DB_DATABASE || 'soulformsdb',
-  entities: [User, AdminAction],
+  entities: [User, AdminAction, PushSubscription],
   migrations: [__dirname + '/migrations/*{.ts,.js}'],
   synchronize: false,
   migrationsRun: false,

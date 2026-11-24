@@ -9,6 +9,7 @@ import { SubmissionsModule } from '../submissions/submissions.module';
 import { FormsModule } from '../forms/forms.module';
 import { UsersModule } from '../users/users.module';
 import { PermissionsGuard } from '../auth/permissions.guard';
+import { PushModule } from '../push/push.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { PermissionsGuard } from '../auth/permissions.guard';
     // PermissionsGuard (usado en TasksController vía @RequirePermission) inyecta
     // UsersService, así que UsersModule debe estar disponible aquí.
     UsersModule,
+    PushModule,
   ],
   controllers: [TasksController],
   providers: [TasksService, TasksRemindersService, PermissionsGuard],
