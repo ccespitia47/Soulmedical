@@ -3,7 +3,7 @@
 # del sistema, corriendo como SYSTEM. Reemplaza la tarea si ya existe.
 #
 # EJECUTAR UNA VEZ, EN POWERSHELL COMO ADMINISTRADOR:
-#   cd C:\proyectos\Soulmedical\scripts
+#   cd D:\SoulForms\app\Soulmedical\scripts
 #   .\register-soulforms-task.ps1
 #
 # Comportamiento:
@@ -11,7 +11,7 @@
 # - Si el proceso se cae, Windows lo reinicia hasta 10 veces (1 min entre
 #   intentos) — misma política del SO que teníamos antes.
 # - Sin límite de duración (ExecutionTimeLimit = 0) — es un servicio.
-# - Logs del backend en C:\proyectos\Soulmedical\backend\logs\backend.log y
+# - Logs del backend en D:\SoulForms\app\Soulmedical\backend\logs\backend.log y
 #   stderr en backend.err.log (requeridos por el redirect del script wrapper).
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -28,7 +28,7 @@ if (-not $isAdmin) {
 
 $taskName   = 'SoulForms'
 $nodeExe    = 'C:\Program Files\nodejs\node.exe'
-$backendDir = 'C:\proyectos\Soulmedical\backend'
+$backendDir = 'D:\SoulForms\app\Soulmedical\backend'
 $entryJs    = Join-Path $backendDir 'dist\main.js'
 $logsDir    = Join-Path $backendDir 'logs'
 $logFile    = Join-Path $logsDir   'backend.log'
