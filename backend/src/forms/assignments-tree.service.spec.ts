@@ -8,6 +8,7 @@ import { Project } from '../projects/project.schema';
 import { Group } from '../groups/group.schema';
 import { UsersService } from '../users/users.service';
 import { AssignmentsTreeDto } from './assignments-tree.dto';
+import { AssignmentHistoryService } from '../audit-history/assignment-history.service';
 
 // No hay mongodb-memory-server en el proyecto (grep en package.json no lo
 // encuentra), así que mockeamos los models con Jest. Catálogo estático de
@@ -89,6 +90,8 @@ describe('AssignmentsTreeService', () => {
         { provide: getModelToken(Project.name), useValue: staticReadOnlyModel(projectsData) },
         { provide: getModelToken(Group.name), useValue: findByIdModel(groupsData) },
         { provide: UsersService, useValue: usersService },
+        // El servicio archiva el árbol anterior antes de reemplazarlo; aquí no importa.
+        { provide: AssignmentHistoryService, useValue: { archiveTreeReset: jest.fn(async () => undefined) } },
       ],
     }).compile();
 
