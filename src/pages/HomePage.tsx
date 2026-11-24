@@ -49,6 +49,9 @@ export default function HomePage({ onOpenBuilder, onOpenForm, currentUser }: Hom
   const canCreateForms = userHasPermission(authUser, "forms_create");
   const canEditForms = userHasPermission(authUser, "forms_edit");
   const canDeleteForms = userHasPermission(authUser, "forms_delete");
+  const canDuplicateForms = userHasPermission(authUser, "forms_duplicate");
+  const canAssignUsers = userHasPermission(authUser, "forms_assign");
+  const canCreateTasks = userHasPermission(authUser, "tasks_create");
   const { pinnedIds, togglePin, recents, addRecent, favorites, toggleFavorite } = useHomePersistence();
 
   const [viewMode, setViewMode] = useState<"grid" | "list">("list");
@@ -246,7 +249,9 @@ export default function HomePage({ onOpenBuilder, onOpenForm, currentUser }: Hom
     onToggleExpand: () => toggleProjectExpand(project.id),
     onTogglePin: () => togglePin(project.id),
     onEdit: () => handleOpenEditProject(project.id),
-    onAssign: () => openAssignTarget({ id: project.id, name: project.name, kind: "project" }),
+    onAssign: canAssignUsers
+      ? () => openAssignTarget({ id: project.id, name: project.name, kind: "project" })
+      : undefined,
     onDelete: () => setConfirmDeleteProject({ projectId: project.id, projectName: project.name }),
     onSelectFolder: (id: string) => { selectFolder(id); setSidebarOpen(false); },
     onNewFolder: () => setShowNewFolder(true),
@@ -257,31 +262,33 @@ export default function HomePage({ onOpenBuilder, onOpenForm, currentUser }: Hom
 
   const buildFormActions = (form: FormItem) => {
     if (!selectedFolder) {
-      return {
-        T, isFav: false, onToggleFav: () => {},
-        onDuplicate: () => {}, onAssign: () => {},
-        onCreateTask: () => {},
-        onShare: () => {},
-      };
+      return { T, isFav: false, onToggleFav: () => {}, onShare: () => {} };
     }
     const isFav = favorites.includes(form.id);
+    const folderId = selectedFolder.id;
+    // Cada acción solo existe si el usuario tiene el permiso; undefined oculta
+    // el botón/ítem. El backend también valida cada permiso.
     return {
       T,
       isFav,
       onToggleFav: () => toggleFavorite(form.id),
-      // Editar y Eliminar solo si el usuario tiene el permiso correspondiente.
+      onConfig: canEditForms ? () => handleOpenBuilder(folderId, form.id) : undefined,
       onEdit: canEditForms
         ? () => {
             setEditFormName(form.name);
             setEditingForm({ folderId: selectedFolder.id, formId: form.id, formName: form.name });
           }
         : undefined,
-      onDuplicate: () => setConfirmDuplicate({ folderId: selectedFolder.id, formId: form.id, formName: form.name }),
-      onAssign: () => openAssignTarget({ id: form.id, name: form.name, kind: "form", folderId: selectedFolder.id }),
+      onDuplicate: canDuplicateForms
+        ? () => setConfirmDuplicate({ folderId, formId: form.id, formName: form.name })
+        : undefined,
+      onAssign: canAssignUsers
+        ? () => openAssignTarget({ id: form.id, name: form.name, kind: "form", folderId })
+        : undefined,
       onDelete: canDeleteForms
         ? () => setConfirmDelete({ folderId: selectedFolder.id, formId: form.id, formName: form.name })
         : undefined,
-      onCreateTask: async () => {
+      onCreateTask: !canCreateTasks ? undefined : async () => {
         // El form del store viene en "modo resumen" (sin widgets/rules).
         // Hidratamos ANTES de abrir el modal para que la tarea arranque
         // con el snapshot completo del formulario.
@@ -358,7 +365,6 @@ export default function HomePage({ onOpenBuilder, onOpenForm, currentUser }: Hom
           onChangeViewMode={setViewMode}
           onCreateForm={() => setShowNewForm(true)}
           onOpenForm={handleOpenForm}
-          onOpenBuilder={handleOpenBuilder}
           onOpenSidebar={() => setSidebarOpen(true)}
         />
       ) : (

@@ -14,6 +14,12 @@ export enum Permission {
   AUDIT_VIEW = 'audit_view',
   /** Ver "Reporte" (solicitar envíos de formularios por correo). */
   REPORTS_VIEW = 'reports_view',
+  /** Crear tareas (botón "Tarea" de cada formulario). */
+  TASKS_CREATE = 'tasks_create',
+  /** Duplicar formularios (opción "Duplicar" del menú ⋯). */
+  FORMS_DUPLICATE = 'forms_duplicate',
+  /** Asignar usuarios a formularios y proyectos. */
+  FORMS_ASSIGN = 'forms_assign',
 }
 
 export const ALL_PERMISSIONS: Permission[] = Object.values(Permission);
@@ -30,6 +36,9 @@ export const ROLE_BASE_PERMISSIONS: Record<UserRole, Permission[]> = {
     Permission.FORMS_DELETE,
     Permission.AUDIT_VIEW,
     Permission.REPORTS_VIEW,
+    Permission.TASKS_CREATE,
+    Permission.FORMS_DUPLICATE,
+    Permission.FORMS_ASSIGN,
   ],
   [UserRole.COORDINATOR]: [],
   [UserRole.USER]: [],

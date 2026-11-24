@@ -7,11 +7,12 @@ type FormPopoverProps = {
   onToggleFav: () => void;
   /** Si es undefined no se muestra el item (sin permiso para editar). */
   onEdit?: () => void;
-  onDuplicate: () => void;
-  onAssign: () => void;
+  /** Si es undefined no se muestra el item (sin permiso forms_duplicate). */
+  onDuplicate?: () => void;
+  /** Si es undefined no se muestra el item (sin permiso forms_assign). */
+  onAssign?: () => void;
   /** Si es undefined no se muestra el item (sin permiso para eliminar). */
   onDelete?: () => void;
-  onCreateTask: () => void;
   onShare: () => void;
 };
 
@@ -31,8 +32,8 @@ export default function FormPopover({
     { label: isFav ? "Quitar de favoritos" : "Agregar a favoritos", icon: "star", onClick: onToggleFav },
     { label: "Compartir", icon: "link", onClick: onShare },
     ...(onEdit ? [{ label: "Editar", icon: "edit", onClick: onEdit }] : []),
-    { label: "Duplicar", icon: "copy", onClick: onDuplicate },
-    { label: "Asignar usuarios", icon: "users", onClick: onAssign },
+    ...(onDuplicate ? [{ label: "Duplicar", icon: "copy", onClick: onDuplicate }] : []),
+    ...(onAssign ? [{ label: "Asignar usuarios", icon: "users", onClick: onAssign }] : []),
     ...(onDelete
       ? [{ label: "Eliminar", icon: "trash", onClick: onDelete, destructive: true }]
       : []),

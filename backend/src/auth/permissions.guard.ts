@@ -32,11 +32,12 @@ export class PermissionsGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const required = this.reflector.getAllAndOverride<Permission | undefined>(
-      PERMISSION_KEY,
-      [context.getHandler(), context.getClass()],
-    );
-    if (!required) return true;
+    const metadata = this.reflector.getAllAndOverride<
+      Permission | Permission[] | undefined
+    >(PERMISSION_KEY, [context.getHandler(), context.getClass()]);
+    // Lista de alternativas: basta con tener una (ver RequirePermission).
+    const required = metadata === undefined ? [] : ([] as Permission[]).concat(metadata);
+    if (required.length === 0) return true;
 
     const req = context.switchToHttp().getRequest<{
       user?: {
@@ -51,19 +52,19 @@ export class PermissionsGuard implements CanActivate {
     // Blindaje: una API key no puede ejercer permisos destructivos, pase lo
     // que pase. Si mañana cambia el guard de un endpoint y queda expuesto a
     // API key, este filtro lo bloquea antes de llegar al servicio.
-    if (
-      req.user?.authSource === 'api_key' &&
-      API_KEY_FORBIDDEN_PERMISSIONS.includes(required)
-    ) {
+    const forbiddenForKey = required.find((p) =>
+      API_KEY_FORBIDDEN_PERMISSIONS.includes(p),
+    );
+    if (req.user?.authSource === 'api_key' && forbiddenForKey) {
       throw new ForbiddenException(
-        `El permiso "${required}" no se puede ejercer vía API key; usa una sesión de usuario.`,
+        `El permiso "${forbiddenForKey}" no se puede ejercer vía API key; usa una sesión de usuario.`,
       );
     }
 
     const user = await this.usersService.findById(Number(userId));
     if (!user) throw new ForbiddenException('Usuario no encontrado');
 
-    if (!userHasPermission(user, required)) {
+    if (!required.some((p) => userHasPermission(user, p))) {
       throw new ForbiddenException(
         'No tienes el permiso necesario para esta acción',
       );

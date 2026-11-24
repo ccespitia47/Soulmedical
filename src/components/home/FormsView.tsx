@@ -114,11 +114,16 @@ type FormCardActions = {
   onToggleFav: () => void;
   /** Undefined → el botón se oculta (sin permiso forms_edit). */
   onEdit?: () => void;
-  onDuplicate: () => void;
-  onAssign: () => void;
+  /** Undefined → se oculta (sin permiso forms_duplicate). */
+  onDuplicate?: () => void;
+  /** Undefined → se oculta (sin permiso forms_assign). */
+  onAssign?: () => void;
   /** Undefined → el botón se oculta (sin permiso forms_delete). */
   onDelete?: () => void;
-  onCreateTask: () => void;
+  /** Undefined → el botón "Tarea" se oculta (sin permiso tasks_create). */
+  onCreateTask?: () => void;
+  /** Undefined → el botón "Config" se oculta (sin permiso forms_edit). */
+  onConfig?: () => void;
   onShare: () => void;
 };
 
@@ -129,7 +134,6 @@ type FormsListProps = {
   viewMode: "grid" | "list";
   buildActions: (form: FormItem) => FormCardActions;
   onOpenForm: (folderId: string, formId: string) => void;
-  onOpenBuilder: (folderId: string, formId: string) => void;
   onCreateForm: () => void;
 };
 
@@ -139,7 +143,6 @@ function FormGrid({
   T,
   buildActions,
   onOpenForm,
-  onOpenBuilder,
 }: Omit<FormsListProps, "viewMode" | "onCreateForm">) {
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3.5">
@@ -188,20 +191,24 @@ function FormGrid({
                 >
                   Diligenciar
                 </button>
-                <button
-                  onClick={() => onOpenBuilder(folder.id, form.id)}
-                  className="flex-1 cursor-pointer rounded-lg border-[1.5px] border-slate-200 bg-transparent py-2 text-xs font-semibold text-gray-500 transition-all duration-200 ease-out hover:border-slate-300 hover:bg-slate-50 hover:text-gray-700"
-                >
-                  Config
-                </button>
-                <button
-                  onClick={actions.onCreateTask}
-                  title="Crear tarea"
-                  aria-label="Crear tarea"
-                  className="inline-flex flex-shrink-0 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-slate-200 bg-transparent px-2.5 py-2 text-gray-500 transition-all duration-200 ease-out hover:border-[#00c2a8]/40 hover:bg-[#00c2a8]/5 hover:text-[#0891b2]"
-                >
-                  <Icon name="clock" size={15} />
-                </button>
+                {actions.onConfig && (
+                  <button
+                    onClick={actions.onConfig}
+                    className="flex-1 cursor-pointer rounded-lg border-[1.5px] border-slate-200 bg-transparent py-2 text-xs font-semibold text-gray-500 transition-all duration-200 ease-out hover:border-slate-300 hover:bg-slate-50 hover:text-gray-700"
+                  >
+                    Config
+                  </button>
+                )}
+                {actions.onCreateTask && (
+                  <button
+                    onClick={actions.onCreateTask}
+                    title="Crear tarea"
+                    aria-label="Crear tarea"
+                    className="inline-flex flex-shrink-0 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-slate-200 bg-transparent px-2.5 py-2 text-gray-500 transition-all duration-200 ease-out hover:border-[#00c2a8]/40 hover:bg-[#00c2a8]/5 hover:text-[#0891b2]"
+                  >
+                    <Icon name="clock" size={15} />
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -217,7 +224,6 @@ function FormList({
   T,
   buildActions,
   onOpenForm,
-  onOpenBuilder,
   expandedFormId,
   onToggleExpand,
 }: Omit<FormsListProps, "viewMode" | "onCreateForm"> & {
@@ -273,25 +279,29 @@ function FormList({
                 >
                   Diligenciar
                 </button>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onOpenBuilder(folder.id, form.id);
-                  }}
-                  className="cursor-pointer rounded-lg border-[1.5px] border-slate-200 bg-transparent px-3.5 py-1.5 text-xs font-semibold text-gray-500 transition-all duration-200 ease-out hover:border-slate-300 hover:bg-slate-50 hover:text-gray-700"
-                >
-                  Config
-                </button>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    actions.onCreateTask();
-                  }}
-                  title="Crear tarea"
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border-[1.5px] border-slate-200 bg-transparent px-3 py-1.5 text-xs font-semibold text-gray-500 transition-all duration-200 ease-out hover:border-[#00c2a8]/40 hover:bg-[#00c2a8]/5 hover:text-[#0891b2]"
-                >
-                  <Icon name="clock" size={13} /> Tarea
-                </button>
+                {actions.onConfig && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      actions.onConfig?.();
+                    }}
+                    className="cursor-pointer rounded-lg border-[1.5px] border-slate-200 bg-transparent px-3.5 py-1.5 text-xs font-semibold text-gray-500 transition-all duration-200 ease-out hover:border-slate-300 hover:bg-slate-50 hover:text-gray-700"
+                  >
+                    Config
+                  </button>
+                )}
+                {actions.onCreateTask && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      actions.onCreateTask?.();
+                    }}
+                    title="Crear tarea"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border-[1.5px] border-slate-200 bg-transparent px-3 py-1.5 text-xs font-semibold text-gray-500 transition-all duration-200 ease-out hover:border-[#00c2a8]/40 hover:bg-[#00c2a8]/5 hover:text-[#0891b2]"
+                  >
+                    <Icon name="clock" size={13} /> Tarea
+                  </button>
+                )}
                 <FormPopover {...actions} />
               </div>
             </div>
@@ -314,7 +324,6 @@ type FormsViewProps = {
   onChangeViewMode: (m: "grid" | "list") => void;
   onCreateForm: () => void;
   onOpenForm: (folderId: string, formId: string) => void;
-  onOpenBuilder: (folderId: string, formId: string) => void;
   onOpenSidebar?: () => void;
 };
 
@@ -329,7 +338,6 @@ export function FormsView({
   onChangeViewMode,
   onCreateForm,
   onOpenForm,
-  onOpenBuilder,
   onOpenSidebar,
 }: FormsViewProps) {
   const [expandedFormId, setExpandedFormId] = useState<string | null>(null);
@@ -372,7 +380,6 @@ export function FormsView({
             T={T}
             buildActions={buildActions}
             onOpenForm={onOpenForm}
-            onOpenBuilder={onOpenBuilder}
           />
         ) : (
           <FormList
@@ -381,7 +388,6 @@ export function FormsView({
             T={T}
             buildActions={buildActions}
             onOpenForm={onOpenForm}
-            onOpenBuilder={onOpenBuilder}
             expandedFormId={expandedFormId}
             onToggleExpand={(formId) =>
               setExpandedFormId((prev) => (prev === formId ? null : formId))

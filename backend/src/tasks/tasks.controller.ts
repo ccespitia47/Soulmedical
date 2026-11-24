@@ -40,7 +40,8 @@ export class TasksController {
     private readonly bulkPdf: BulkPdfService,
   ) {}
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(Permission.TASKS_CREATE)
   @Post()
   async create(@Body() body: Record<string, unknown>, @Req() req: AuthedRequest) {
     const user = req.user;

@@ -118,8 +118,10 @@ export class FormsController {
   // sólo poder de editar (no borrar), emitir la API key a un usuario no-admin con
   // permisos extra {FORMS_CREATE, FORMS_EDIT} y SIN FORMS_DELETE.
   // Delete sigue requiriendo JWT: una key fugada no debería poder eliminar.
+  // Duplicar = crear una copia (el frontend usa este mismo POST), por eso
+  // forms_duplicate también habilita este endpoint.
   @UseGuards(JwtOrApiKeyGuard, PermissionsGuard)
-  @RequirePermission(Permission.FORMS_CREATE)
+  @RequirePermission(Permission.FORMS_CREATE, Permission.FORMS_DUPLICATE)
   @Post()
   async create(@Body() dto: CreateFormDto, @Request() req: AuthRequest) {
     // Si se crea un formulario vía API key, bloqueamos definir emailTemplate
@@ -226,13 +228,15 @@ export class FormsController {
     return result;
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(Permission.FORMS_ASSIGN)
   @Post(':id/assign')
   assignUser(@Param('id') id: string, @Body() dto: AssignUserDto) {
     return this.formsService.assignUser(id, dto.userId);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(Permission.FORMS_ASSIGN)
   @Delete(':id/assign/:userId')
   unassignUser(
     @Param('id') id: string,

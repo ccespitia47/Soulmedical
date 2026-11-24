@@ -20,7 +20,8 @@ export type ProjectRowProps = {
   onToggleExpand: () => void;
   onTogglePin: () => void;
   onEdit: () => void;
-  onAssign: () => void;
+  /** Undefined → se oculta (sin permiso forms_assign). */
+  onAssign?: () => void;
   onDelete: () => void;
   onSelectFolder: (id: string) => void;
   onNewFolder: () => void;
@@ -104,7 +105,7 @@ export default function ProjectRow({
           items={[
             { label: isAnclado ? "Desanclar" : "Anclar", icon: "pin", onClick: onTogglePin },
             { label: "Editar", icon: "edit", onClick: onEdit },
-            { label: "Asignar usuarios", icon: "users", onClick: onAssign },
+            ...(onAssign ? [{ label: "Asignar usuarios", icon: "users", onClick: onAssign }] : []),
             { label: "Eliminar", icon: "trash", onClick: onDelete, destructive: true },
           ]}
         />

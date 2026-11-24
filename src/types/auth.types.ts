@@ -12,7 +12,10 @@ export type Permission =
   | "forms_edit"
   | "forms_delete"
   | "audit_view"
-  | "reports_view";
+  | "reports_view"
+  | "tasks_create"
+  | "forms_duplicate"
+  | "forms_assign";
 
 export const ALL_PERMISSIONS: Permission[] = [
   "consientify_access",
@@ -21,6 +24,9 @@ export const ALL_PERMISSIONS: Permission[] = [
   "forms_delete",
   "audit_view",
   "reports_view",
+  "tasks_create",
+  "forms_duplicate",
+  "forms_assign",
 ];
 
 export const PERMISSION_LABELS: Record<Permission, string> = {
@@ -30,17 +36,23 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   forms_delete: "Eliminar formularios",
   audit_view: "Ver reporte de acciones",
   reports_view: "Solicitar reportes de formularios",
+  tasks_create: "Tareas",
+  forms_duplicate: "Duplicar formularios",
+  forms_assign: "Asignar usuarios",
 };
 
 export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   consientify_access: "Permite ingresar al módulo Consientify.",
   forms_create: "Permite crear nuevos formularios.",
-  forms_edit: "Permite modificar formularios existentes.",
+  forms_edit: "Permite entrar a Config (constructor) y cambiar el nombre de los formularios.",
   forms_delete: "Permite eliminar formularios.",
   audit_view:
     "Permite ver la bitácora de acciones administrativas (Reporte de acciones).",
   reports_view:
     "Permite solicitar los envíos de un formulario por correo como ZIP cifrado.",
+  tasks_create: "Permite crear tareas desde el botón «Tarea» de cada formulario.",
+  forms_duplicate: "Permite duplicar formularios.",
+  forms_assign: "Permite asignar usuarios a formularios y proyectos.",
 };
 
 /**
@@ -55,6 +67,9 @@ export const ROLE_BASE_PERMISSIONS: Record<UserRole, Permission[]> = {
     "forms_delete",
     "audit_view",
     "reports_view",
+    "tasks_create",
+    "forms_duplicate",
+    "forms_assign",
   ],
   coordinator: [],
   user: [],

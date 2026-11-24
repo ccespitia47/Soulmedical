@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import BuilderPage from "../../pages/BuilderPage";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useFolderStore } from "../../store/useFolderStore";
 import { useProjectStore } from "../../store/useProjectStore";
-import { ROLE_PERMISSIONS } from "../../types/auth.types";
+import { ROLE_PERMISSIONS, userHasPermission } from "../../types/auth.types";
 
 export default function BuilderRoute() {
   const navigate = useNavigate();
@@ -38,6 +38,12 @@ export default function BuilderRoute() {
 
   const backTo = user && ROLE_PERMISSIONS[user.role].canManageProjects ? "/admin" : "/userapp";
   const hasFolder = folderId && folders.some((f) => f.id === folderId);
+
+  // Sin "Editar formularios" no se entra al constructor ni escribiendo la URL
+  // (el botón Config ya se oculta; el backend también bloquea el guardado).
+  if (!userHasPermission(user, "forms_edit")) {
+    return <Navigate to={backTo} replace />;
+  }
 
   if (loading && !hasFolder) {
     return (

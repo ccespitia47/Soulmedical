@@ -1,6 +1,9 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, Request } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { JwtOrApiKeyGuard } from '../auth/jwt-or-api-key.guard';
+import { PermissionsGuard } from '../auth/permissions.guard';
+import { RequirePermission } from '../auth/permissions.decorator';
+import { Permission } from '../auth/permissions';
 import { ProjectsService } from './projects.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
@@ -45,13 +48,15 @@ export class ProjectsController {
 
   // Asignaciones: solo JWT. Cambios de permisos efectivos no deberían venir
   // de una integración.
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(Permission.FORMS_ASSIGN)
   @Post(':id/assign')
   assignUser(@Param('id') id: string, @Body() body: { userId: number }) {
     return this.projectsService.assignUser(id, body.userId);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(Permission.FORMS_ASSIGN)
   @Delete(':id/assign/:userId')
   unassignUser(@Param('id') id: string, @Param('userId') userId: string) {
     return this.projectsService.unassignUser(id, parseInt(userId));
