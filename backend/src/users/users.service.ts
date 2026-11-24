@@ -15,8 +15,37 @@ export class UsersService {
     private readonly emailService: EmailService,
   ) {}
 
+  /**
+   * Búsqueda por correo SIN distinguir mayúsculas/minúsculas: el admin puede
+   * crear "Juan.Perez@x.com" y el usuario ingresar "juan.perez@x.com" o
+   * "JUAN.PEREZ@X.COM". El correo se guarda tal cual se escribió.
+   *
+   * Primero intenta la coincidencia exacta (usa el índice único y resuelve
+   * sin ambigüedad si existieran registros viejos que solo difieren en
+   * mayúsculas); si no hay, compara con LOWER(). Ante varios candidatos
+   * prefiere la cuenta no eliminada y luego la más antigua.
+   */
   async findByEmail(email: string): Promise<User | null> {
-    return this.usersRepository.findOne({ where: { email } });
+    const normalized = (email ?? '').trim();
+    if (!normalized) return null;
+    const exact = await this.usersRepository.findOne({ where: { email: normalized } });
+    if (exact) return exact;
+    return this.usersRepository
+      .createQueryBuilder('u')
+      .where('LOWER(u.email) = LOWER(:email)', { email: normalized })
+      .orderBy('u.deletedAt', 'ASC', 'NULLS FIRST')
+      .addOrderBy('u.id', 'ASC')
+      .getOne();
+  }
+
+  /** ¿Otro usuario (incluye eliminados, igual que al crear) ya usa este correo? */
+  private async emailTakenByOther(email: string, excludeId: number): Promise<boolean> {
+    const count = await this.usersRepository
+      .createQueryBuilder('u')
+      .where('LOWER(u.email) = LOWER(:email)', { email })
+      .andWhere('u.id <> :id', { id: excludeId })
+      .getCount();
+    return count > 0;
   }
 
   async findById(id: number): Promise<User | null> {
@@ -121,6 +150,15 @@ export class UsersService {
     const user = await this.findById(id);
     if (!user) throw new NotFoundException('Usuario no encontrado');
 
+    // Correo duplicado (sin distinguir mayúsculas) con OTRO usuario. Cambiar
+    // solo las mayúsculas del propio correo sí está permitido.
+    if (changes.email !== undefined) {
+      changes = { ...changes, email: changes.email.trim() };
+      if (await this.emailTakenByOther(changes.email!, id)) {
+        throw new ConflictException('Ya existe un usuario con este correo');
+      }
+    }
+
     if (changes.password) {
       changes = { ...changes, password: await bcrypt.hash(changes.password, 12) };
     }
@@ -166,6 +204,15 @@ export class UsersService {
   /** Guarda el secret generado mientras el usuario aún no confirma el setup. */
   async setTotpSecret(id: number, secret: string): Promise<void> {
     await this.usersRepository.update(id, { totpSecret: secret });
+  }
+
+  /**
+   * Guarda un secret nuevo y deja el 2FA ACTIVO en una sola escritura.
+   * Lo usa el admin al generar el QR para compartir: si quedara inactivo,
+   * el próximo login regeneraría el secret y el QR compartido no serviría.
+   */
+  async setActiveTotpSecret(id: number, secret: string): Promise<void> {
+    await this.usersRepository.update(id, { totpSecret: secret, totpEnabled: true });
   }
 
   /** Activa el 2FA tras la confirmación del primer código válido. */

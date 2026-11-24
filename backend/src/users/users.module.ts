@@ -6,6 +6,7 @@ import { UsersController } from './users.controller';
 import { EmailModule } from '../email/email.module';
 import { AdminAuditModule } from '../admin-audit/admin-audit.module';
 import { FormsModule } from '../forms/forms.module';
+import { TotpService } from '../auth/totp.service';
 
 /**
  * forwardRef() en AdminAuditModule para romper el ciclo:
@@ -23,7 +24,9 @@ import { FormsModule } from '../forms/forms.module';
     forwardRef(() => AdminAuditModule),
     forwardRef(() => FormsModule),
   ],
-  providers: [UsersService],
+  // TotpService no tiene dependencias: se provee aquí también (en vez de
+  // importar AuthModule, que ya importa UsersModule → ciclo).
+  providers: [UsersService, TotpService],
   controllers: [UsersController],
   exports: [UsersService],
 })

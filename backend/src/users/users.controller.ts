@@ -11,8 +11,11 @@ import {
   Req,
   BadRequestException,
   ParseIntPipe,
+  Header,
+  NotFoundException,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
+import { TotpService } from '../auth/totp.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -37,6 +40,7 @@ export class UsersController {
     private usersService: UsersService,
     private auditService: AdminAuditService,
     private assignmentsTreeService: AssignmentsTreeService,
+    private totpService: TotpService,
   ) {}
 
   // Listar usuarios: solo admin y coordinator (los paneles de asignación
@@ -218,6 +222,32 @@ export class UsersController {
       metadata: { selfReset: +id === Number(req.user.id) },
     });
     return { success: true, message: 'Doble factor reiniciado para el usuario.' };
+  }
+
+  /**
+   * El admin genera un QR de 2FA nuevo para compartirlo con el usuario.
+   * Reemplaza el secret anterior (el celular que tuviera configurado deja de
+   * servir) y deja el 2FA activo: en el próximo login solo se pide el código.
+   * La respuesta lleva el secret: no se cachea y queda en la bitácora.
+   */
+  @Roles(UserRole.ADMIN)
+  @Post(':id/2fa-qr')
+  @Header('Cache-Control', 'no-store')
+  async generateTwoFactorQr(@Param('id') id: string, @Req() req: AuthReq) {
+    const target = await this.usersService.findById(+id);
+    if (!target || target.deletedAt) throw new NotFoundException('Usuario no encontrado');
+    const secret = this.totpService.generateSecret();
+    await this.usersService.setActiveTotpSecret(target.id, secret);
+    const qrDataUrl = await this.totpService.generateQrCodeDataUrl(target.email, secret);
+    await this.auditService.log({
+      actor: actorFrom(req),
+      action: AdminActionType.USER_2FA_QR_GENERATED,
+      targetType: AdminActionTargetType.USER,
+      targetId: target.id,
+      targetName: target.name,
+      metadata: { selfGenerated: target.id === Number(req.user.id) },
+    });
+    return { qrDataUrl, secret, email: target.email };
   }
 
   /**

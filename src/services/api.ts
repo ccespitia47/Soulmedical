@@ -11,7 +11,7 @@ type RequestOptions = RequestInit & {
   redirectOn401?: boolean;
 };
 
-async function request<T>(
+export async function request<T>(
   endpoint: string,
   { redirectOn401 = true, ...options }: RequestOptions = {},
 ): Promise<ApiResponse<T>> {
@@ -333,6 +333,19 @@ export async function updateUserPermissionsApi(id: number, permissions: string[]
   });
 }
 
+export type Admin2faQrResponse = { qrDataUrl: string; secret: string; email: string };
+
+/**
+ * Admin: genera un QR de 2FA nuevo para compartir con el usuario. Reemplaza
+ * el anterior y deja el 2FA activo (el próximo login solo pide el código).
+ */
+export async function adminGenerateUser2faQrApi(id: number) {
+  return request<Admin2faQrResponse>(`/users/${id}/2fa-qr`, {
+    method: 'POST',
+    cache: 'no-store',
+  });
+}
+
 /** Admin: borra el TOTP del usuario para que vuelva a configurar 2FA al loguearse. */
 export async function adminResetUser2faApi(id: number) {
   return request<AuthMessageResponse>(`/users/${id}/reset-2fa`, {
@@ -349,6 +362,7 @@ export type AdminAuditAction =
   | 'USER_TOGGLE_ACTIVE'
   | 'USER_PERMISSIONS_CHANGE'
   | 'USER_RESET_2FA'
+  | 'USER_2FA_QR_GENERATED'
   | 'FORM_EDIT'
   | 'FORM_DELETE'
   | 'FORM_TOGGLE_PUBLIC'
