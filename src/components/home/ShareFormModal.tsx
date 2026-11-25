@@ -15,6 +15,8 @@ type ShareFormModalProps = {
    *  que dirige al usuario a la Config → Email. */
   toRecipientsCount?: number;
   token: string | null;
+  /** Sin permiso forms_edit: se ve y se copia el enlace, pero no se cambia la configuración. */
+  canEdit?: boolean;
   onClose: () => void;
   onUpdate: (
     isPublic: boolean,
@@ -31,6 +33,7 @@ export default function ShareFormModal({
   requiresEmailVerification: initialRequires2FA = false,
   toRecipientsCount = 0,
   token,
+  canEdit = true,
   onClose,
   onUpdate,
 }: ShareFormModalProps) {
@@ -175,7 +178,7 @@ export default function ShareFormModal({
             </div>
             <button
               onClick={() => handleToggle(!isPublic)}
-              disabled={saving}
+              disabled={saving || !canEdit}
               className="relative h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-none transition-colors"
               style={{ background: isPublic ? "#00c2a8" : "#d1d5db" }}
             >
@@ -222,7 +225,7 @@ export default function ShareFormModal({
                   checked={sendConfirmationEmail}
                   onChange={(e) => handleConfirmToggle(e.target.checked)}
                   className="h-4 w-4 cursor-pointer"
-                  disabled={saving}
+                  disabled={saving || !canEdit}
                 />
                 <div>
                   <div className="text-[13px] font-semibold text-gray-900">
@@ -264,7 +267,7 @@ export default function ShareFormModal({
                   checked={requires2FA}
                   onChange={(e) => handle2FAToggle(e.target.checked)}
                   className="h-4 w-4 cursor-pointer accent-blue-500"
-                  disabled={saving}
+                  disabled={saving || !canEdit}
                 />
                 <div>
                   <div className="text-[13px] font-semibold text-gray-900">
@@ -280,6 +283,12 @@ export default function ShareFormModal({
             </>
           )}
         </div>
+
+        {!canEdit && (
+          <p className="mx-6 mb-4 text-xs text-gray-500">
+            Solo quien puede editar formularios cambia esta configuración.
+          </p>
+        )}
 
         {error && (
           <div className="mx-6 mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-700">

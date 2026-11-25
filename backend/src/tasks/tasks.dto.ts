@@ -17,13 +17,8 @@ export class CreateTaskDto {
   description?: string;
   prefilledData: Record<string, string>;
   steps: CreateTaskStepDto[];
-  widgets?: Record<string, unknown>[];
-  rules?: Record<string, unknown>[];
-  emailTemplate?: Record<string, unknown> | null;
-  // Snapshot del array multi-template. Si viene con items, es la fuente
-  // de verdad; `emailTemplate` singular queda como fallback para tareas
-  // creadas desde forms viejos todavía no migrados.
-  emailTemplates?: Record<string, unknown>[];
+  // widgets, rules y emailTemplate(s) NO vienen del cliente: tasks.service
+  // los copia del formulario guardado al crear la tarea.
 
   @IsBoolean()
   @IsOptional()

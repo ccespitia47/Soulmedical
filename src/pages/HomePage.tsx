@@ -454,6 +454,7 @@ export default function HomePage({ onOpenBuilder, onOpenForm, currentUser }: Hom
           requiresEmailVerification={shareForm.requiresEmailVerification}
           toRecipientsCount={shareForm.toRecipientsCount}
           token={token}
+          canEdit={canEditForms}
           onClose={() => setShareForm(null)}
           onUpdate={(
             isPublic,

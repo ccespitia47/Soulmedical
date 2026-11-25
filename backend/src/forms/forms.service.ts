@@ -147,6 +147,22 @@ export class FormsService implements OnModuleInit {
     return resolveAccessibleFormIds(assignmentRows, allForms);
   }
 
+  /**
+   * Misma regla que `findByFolder`: admin y coordinador ven todos los
+   * formularios; el rol `user` solo los que tiene asignados (directo, por
+   * carpeta o por proyecto). Lanza 403 si no hay acceso.
+   */
+  async assertFormAccess(
+    formId: string,
+    user: { id: number; role?: string },
+  ): Promise<void> {
+    if (user.role !== 'user') return;
+    const accessible = await this.getAccessibleFormIds(Number(user.id));
+    if (!accessible.has(formId)) {
+      throw new ForbiddenException('No tienes acceso a este formulario');
+    }
+  }
+
   async findOne(id: string): Promise<FormDocument> {
     const form = await this.formModel.findById(id);
     if (!form || !form.isActive)

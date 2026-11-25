@@ -11,7 +11,6 @@ import {
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
 import { ApiKeyGuard } from '../auth/api-key.guard';
 import { PermissionsGuard } from '../auth/permissions.guard';
 import { RequirePermission } from '../auth/permissions.decorator';
@@ -19,14 +18,25 @@ import { Permission } from '../auth/permissions';
 import { SubmissionsService } from './submissions.service';
 import { PlanningService } from './planning.service';
 import { CreateSubmissionDto } from './dto/create-submission.dto';
+import { FormsService } from '../forms/forms.service';
 
-interface OptionalAuthRequest { user?: { id: number } }
+interface OptionalAuthRequest { user?: { id: number; role?: string } }
+interface AuthRequest { user: { id: number; role?: string } }
+
+/** Tope de filas por página en los listados de envíos. */
+const MAX_PAGE_SIZE = 200;
+function pageArgs(page: string, limit: string): [number, number] {
+  const p = Math.max(1, parseInt(page, 10) || 1);
+  const l = Math.min(MAX_PAGE_SIZE, Math.max(1, parseInt(limit, 10) || 50));
+  return [p, l];
+}
 
 @Controller('')
 export class SubmissionsController {
   constructor(
     private readonly submissionsService: SubmissionsService,
     private readonly planningService: PlanningService,
+    private readonly formsService: FormsService,
   ) {}
 
   /**
@@ -52,28 +62,31 @@ export class SubmissionsController {
     );
   }
 
-  @UseGuards(OptionalJwtAuthGuard)
+  // Solo usuarios con sesión y acceso al formulario. Los anónimos envían por
+  // POST /forms/public/:id/submit (formularios públicos) o por los enlaces de
+  // tarea; esta ruta aceptaba envíos anónimos a cualquier formulario.
+  @UseGuards(JwtAuthGuard)
   @Post('forms/:formId/submit')
-  submit(
+  async submit(
     @Param('formId') formId: string,
     @Body() dto: CreateSubmissionDto,
-    @Request() req: OptionalAuthRequest,
+    @Request() req: AuthRequest,
   ) {
-    return this.submissionsService.submit(formId, dto, req.user?.id);
+    await this.formsService.assertFormAccess(formId, req.user);
+    return this.submissionsService.submit(formId, dto, req.user.id);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(Permission.REPORTS_VIEW)
   @Get('forms/:formId/submissions')
-  findByForm(
+  async findByForm(
     @Param('formId') formId: string,
+    @Request() req: AuthRequest,
     @Query('page') page = '1',
     @Query('limit') limit = '50',
   ) {
-    return this.submissionsService.findByForm(
-      formId,
-      parseInt(page),
-      parseInt(limit),
-    );
+    await this.formsService.assertFormAccess(formId, req.user);
+    return this.submissionsService.findByForm(formId, ...pageArgs(page, limit));
   }
 
   // Envíos hechos por el usuario logueado (vista "Enviados")
@@ -86,7 +99,7 @@ export class SubmissionsController {
   ) {
     const user = req.user;
     if (!user) throw new UnauthorizedException('Usuario no autenticado');
-    return this.submissionsService.findByUser(user.id, parseInt(page), parseInt(limit));
+    return this.submissionsService.findByUser(user.id, ...pageArgs(page, limit));
   }
 
   // Endpoint para Power BI y herramientas externas — usa X-Api-Key
@@ -108,19 +121,13 @@ export class SubmissionsController {
     );
   }
 
+  // El autor ve su envío; los demás necesitan REPORTS_VIEW y acceso al
+  // formulario. (GET /submissions, que listaba TODOS los envíos a cualquier
+  // usuario con sesión, se eliminó: el frontend no lo usaba.)
   @UseGuards(JwtAuthGuard)
   @Get('submissions/:id')
-  findOne(@Param('id') id: string) {
-    return this.submissionsService.findOne(id);
-  }
-
-  @UseGuards(JwtAuthGuard)
-  @Get('submissions')
-  findAll(
-    @Query('page') page = '1',
-    @Query('limit') limit = '50',
-  ) {
-    return this.submissionsService.findAll(parseInt(page), parseInt(limit));
+  findOne(@Param('id') id: string, @Request() req: AuthRequest) {
+    return this.submissionsService.findOneForUser(id, req.user);
   }
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission(Permission.REPORTS_VIEW)

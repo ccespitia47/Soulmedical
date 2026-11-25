@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -11,6 +12,8 @@ import { CreateSubmissionDto } from './dto/create-submission.dto';
 import { FilesService } from '../files/files.service';
 import { generateExcelTemplateHtml, type ExcelFieldMapping } from './excel-template';
 import { PlanningService } from './planning.service';
+import { UsersService } from '../users/users.service';
+import { Permission, userHasPermission } from '../auth/permissions';
 
 const BINARY_WIDGET_TYPES = new Set(['signature', 'photo']);
 const GRIDFS_PREFIX = 'gridfs:';
@@ -44,6 +47,7 @@ export class SubmissionsService {
     private readonly formsService: FormsService,
     private readonly filesService: FilesService,
     private readonly planningService: PlanningService,
+    private readonly usersService: UsersService,
   ) {}
 
   async submit(
@@ -228,19 +232,42 @@ export class SubmissionsService {
     return submission;
   }
 
-  async findAll(page = 1, limit = 50): Promise<SubmissionsPage> {
-    const skip = (page - 1) * limit;
-    const filter = { deletedAt: null };
-    const [data, total] = await Promise.all([
-      this.submissionModel
-        .find(filter)
-        .sort({ submittedAt: -1 })
-        .skip(skip)
-        .limit(limit)
-        .select('-templateSnapshot'),
-      this.submissionModel.countDocuments(filter),
-    ]);
-    return { data, total, page, limit };
+  /**
+   * ¿Algún envío hecho desde `since` guarda `gridfs:<fileId>`? Se usa antes
+   * del borrado público de subidas: un archivo que ya quedó en un envío no se
+   * borra. Solo mira la ventana reciente (el borrado solo aplica a archivos
+   * de menos de 24 h), así que el escaneo es acotado.
+   */
+  async isFileReferencedSince(fileId: string, since: Date): Promise<boolean> {
+    const ref = `${GRIDFS_PREFIX}${fileId}`;
+    const recent = await this.submissionModel
+      .find({ submittedAt: { $gte: since } }, { data: 1 })
+      .limit(2000)
+      .lean();
+    return recent.some((s) => JSON.stringify(s.data ?? {}).includes(ref));
+  }
+
+  /**
+   * Un envío para el usuario que lo pide: el autor siempre lo ve; cualquier
+   * otro necesita REPORTS_VIEW y acceso al formulario. Los eliminados (soft
+   * delete) responden 404 igual que en los listados.
+   */
+  async findOneForUser(
+    id: string,
+    user: { id: number; role?: string },
+  ): Promise<FormSubmissionDocument> {
+    const submission = await this.findOne(id);
+    if (submission.deletedAt) {
+      throw new NotFoundException(`Respuesta ${id} no encontrada`);
+    }
+    if (Number(submission.submittedById) === Number(user.id)) return submission;
+
+    const actor = await this.usersService.findById(Number(user.id));
+    if (!actor || !userHasPermission(actor, Permission.REPORTS_VIEW)) {
+      throw new ForbiddenException('No tienes permiso para ver este envío');
+    }
+    await this.formsService.assertFormAccess(submission.formId, user);
+    return submission;
   }
 
   async countByForm(formId: string): Promise<number> {

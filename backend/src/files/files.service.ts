@@ -176,6 +176,20 @@ export class FilesService {
     }
   }
 
+  /** Metadatos mínimos de un archivo (tipo de subida y fecha), o null si no existe. */
+  async getInfo(fileId: string): Promise<{ kind: string | null; uploadDate: Date } | null> {
+    let oid: Types.ObjectId;
+    try {
+      oid = new Types.ObjectId(fileId);
+    } catch {
+      return null;
+    }
+    const [file] = await this.bucket.find({ _id: oid }).toArray();
+    if (!file) return null;
+    const kind = (file.metadata as { kind?: unknown } | undefined)?.kind;
+    return { kind: typeof kind === 'string' ? kind : null, uploadDate: file.uploadDate };
+  }
+
   async delete(fileId: string): Promise<void> {
     try {
       await this.bucket.delete(new Types.ObjectId(fileId));

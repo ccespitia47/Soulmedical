@@ -55,13 +55,8 @@ export class TasksController {
       description: body.description as string | undefined,
       prefilledData: (body.prefilledData as Record<string, string>) || {},
       steps: (body.steps as CreateTaskDto['steps']) || [],
-      widgets: (body.widgets as Record<string, unknown>[]) || [],
-      rules: (body.rules as Record<string, unknown>[]) || [],
-      emailTemplate:
-        (body.emailTemplate as Record<string, unknown> | null | undefined) ??
-        null,
-      emailTemplates:
-        (body.emailTemplates as Record<string, unknown>[] | undefined) ?? [],
+      // widgets/rules/emailTemplate(s) ya no se leen del body: el servicio los
+      // toma del formulario guardado.
       generateShareLink: body.generateShareLink === true,
       oneShotLink: body.oneShotLink === true,
     };
@@ -70,6 +65,7 @@ export class TasksController {
       dto,
       Number(user.id),
       user.email || 'Admin',
+      user.role,
     );
 
     // Usamos APP_BASE_URL (la variable estandar del backend, ver
@@ -89,13 +85,18 @@ export class TasksController {
     return { ...taskDoc.toObject(), shareLinkUrl };
   }
 
+  // Admin ve todas las tareas; los demás solo las que crearon. Nunca se
+  // devuelven los tokens de los enlaces (ver TASK_SECRET_FIELDS).
   @UseGuards(JwtAuthGuard)
   @Get()
   async findAll(
+    @Req() req: AuthedRequest,
     @Query('status') status?: string,
     @Query('formId') formId?: string,
   ) {
-    return this.tasksService.findAll({ status, formId });
+    const user = req.user;
+    if (!user) throw new UnauthorizedException('Usuario no autenticado');
+    return this.tasksService.findAllForUser({ status, formId }, user);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -108,8 +109,10 @@ export class TasksController {
 
   @UseGuards(JwtAuthGuard)
   @Get(':id')
-  async findOne(@Param('id') id: string) {
-    return this.tasksService.findOne(id);
+  async findOne(@Param('id') id: string, @Req() req: AuthedRequest) {
+    const user = req.user;
+    if (!user) throw new UnauthorizedException('Usuario no autenticado');
+    return this.tasksService.findOneForUser(id, user);
   }
 
   // ── Reportes de tarea (pestaña "Reportes" en Records) ──────────────────────

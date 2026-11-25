@@ -159,7 +159,8 @@ export class FormsController {
 
   @UseGuards(JwtOrApiKeyGuard)
   @Get(':id')
-  findOne(@Param('id') id: string) {
+  async findOne(@Param('id') id: string, @Request() req: AuthRequest) {
+    await this.formsService.assertFormAccess(id, req.user);
     return this.formsService.findOne(id);
   }
 
@@ -245,7 +246,8 @@ export class FormsController {
     return this.formsService.unassignUser(id, parseInt(userId));
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(Permission.FORMS_ASSIGN)
   @Get(':id/assignments')
   getAssignments(@Param('id') id: string) {
     return this.formsService.getAssignedUsers(id);
@@ -253,7 +255,8 @@ export class FormsController {
 
   // ── Toggle acceso público ─────────────────────────────────────────────────
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission(Permission.FORMS_EDIT)
   @Patch(':id/toggle-public')
   async togglePublic(
     @Param('id') id: string,

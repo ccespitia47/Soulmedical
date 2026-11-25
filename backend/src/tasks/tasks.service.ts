@@ -31,6 +31,31 @@ import type {
   TaskSubmissionDto,
 } from './tasks-list.dto';
 
+/**
+ * Tokens de los enlaces de la tarea (por paso, por destinatario y el
+ * compartible). Quien los tiene puede responder la tarea, así que nunca salen
+ * en los listados de GET /tasks ni en GET /tasks/:id.
+ */
+export const TASK_SECRET_FIELDS =
+  '-steps.token -steps.respondents.token -shareLink.token';
+
+/**
+ * Plantillas de correo de la tarea, tomadas del formulario con la misma forma
+ * que armaba el frontend (useFolderStore.mapForm): ids sintéticos para las que
+ * no tienen, y el singular legacy envuelto en array si el array está vacío.
+ */
+export function snapshotEmailTemplates(form: {
+  emailTemplate?: Record<string, unknown> | null;
+  emailTemplates?: Record<string, unknown>[] | null;
+}): Record<string, unknown>[] {
+  const list = form.emailTemplates ?? [];
+  if (list.length > 0) {
+    return list.map((t, i) => ({ ...t, id: t.id ?? `tpl-${i}` }));
+  }
+  const single = form.emailTemplate;
+  return single ? [{ ...single, id: single.id ?? 'legacy-0' }] : [];
+}
+
 export type TaskShareResponse = {
   formName: string;
   widgets: Record<string, unknown>[];
@@ -158,7 +183,21 @@ export class TasksService {
     dto: CreateTaskDto,
     createdById: number,
     createdByName: string,
+    createdByRole?: string,
   ): Promise<Task> {
+    // Widgets, reglas y plantillas se toman del formulario guardado, no del
+    // navegador: antes el cliente podía mandar cualquier snapshot (otros
+    // destinatarios de correo, widgets de búsqueda apuntando a otro form...).
+    const form = await this.formsService.findOne(dto.formId);
+    await this.formsService.assertFormAccess(dto.formId, {
+      id: createdById,
+      role: createdByRole,
+    });
+    const schema = (form.schema ?? {}) as {
+      widgets?: Record<string, unknown>[];
+      rules?: Record<string, unknown>[];
+    };
+
     const filteredSteps = (dto.steps ?? []).filter(
       (s) => s.recipientEmail?.trim() && s.recipientEmail.includes('@'),
     );
@@ -183,15 +222,15 @@ export class TasksService {
 
     const task = new this.taskModel({
       formId: dto.formId,
-      folderId: dto.folderId,
-      formName: dto.formName || 'Formulario',
+      folderId: form.folderId,
+      formName: form.name || dto.formName || 'Formulario',
       title: dto.title,
       description: dto.description,
       prefilledData: dto.prefilledData || {},
-      widgets: dto.widgets ?? [],
-      rules: dto.rules ?? [],
-      emailTemplate: dto.emailTemplate ?? null,
-      emailTemplates: dto.emailTemplates ?? [],
+      widgets: schema.widgets ?? [],
+      rules: schema.rules ?? [],
+      emailTemplate: form.emailTemplate ?? null,
+      emailTemplates: snapshotEmailTemplates(form),
       steps,
       status: 'in_progress',
       currentStepIndex: 0,
@@ -685,6 +724,34 @@ export class TasksService {
     if (filters?.createdById) query.createdById = filters.createdById;
 
     return this.taskModel.find(query).sort({ createdAt: -1 }).lean();
+  }
+
+  async findAllForUser(
+    filters: { status?: string; formId?: string },
+    user: { id: number; role?: string },
+  ): Promise<Task[]> {
+    const query: Record<string, unknown> = {};
+    if (filters.status) query.status = filters.status;
+    if (filters.formId) query.formId = filters.formId;
+    if (user.role !== 'admin') query.createdById = Number(user.id);
+    return this.taskModel
+      .find(query)
+      .select(TASK_SECRET_FIELDS)
+      .sort({ createdAt: -1 })
+      .limit(500)
+      .lean();
+  }
+
+  async findOneForUser(
+    id: string,
+    user: { id: number; role?: string },
+  ): Promise<Task> {
+    const task = await this.taskModel.findById(id).select(TASK_SECRET_FIELDS).lean();
+    if (!task) throw new NotFoundException('Tarea no encontrada');
+    if (user.role !== 'admin' && task.createdById !== Number(user.id)) {
+      throw new NotFoundException('Tarea no encontrada');
+    }
+    return task;
   }
 
   async findOne(id: string): Promise<Task> {
