@@ -652,9 +652,10 @@ npm run migration:run      # aplica solo las pendientes; si no hay, no hace nada
 npm run migration:show     # confirmar que todas quedaron en [X]
 
 # 2. Reiniciar el backend y verificar
-nssm restart SoulFormsBackend
-nssm status SoulFormsBackend
-Get-Content .\logs\backend.log -Tail 30
+# nssm no está en el PATH: ruta completa, en PowerShell como Administrador
+& D:\SoulForms\tools\nssm\nssm.exe restart SoulFormsBackend
+& D:\SoulForms\tools\nssm\nssm.exe status SoulFormsBackend
+Get-Content D:\SoulForms\logs\backend.out.log -Tail 30
 
 # 3. Frontend (Caddy sirve dist\ directo, no hace falta reiniciarlo)
 cd ..

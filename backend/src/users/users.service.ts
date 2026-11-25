@@ -1,18 +1,51 @@
-import { Injectable, ConflictException, Logger, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  ConflictException,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
 import { In, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { User, UserRole } from './user.entity';
 import { EmailService } from '../email/email.service';
+import { ApiKey, ApiKeyDocument } from '../api-keys/api-key.schema';
+
+/** Usuario sin secretos: contraseña, semilla 2FA, token de reset ni contadores de sesión. */
+export type PublicUser = Omit<
+  User,
+  'password' | 'totpSecret' | 'totpLastStep' | 'tokenVersion' | 'resetToken' | 'resetTokenExpiresAt'
+>;
+
+export function toPublicUser(user: User): PublicUser {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { password, totpSecret, totpLastStep, tokenVersion, resetToken, resetTokenExpiresAt, ...rest } = user;
+  return rest;
+}
+
+/** Cuánto se reutiliza el usuario leído para validar una sesión (JwtStrategy). */
+const SESSION_CACHE_TTL_MS = 10_000;
 
 @Injectable()
 export class UsersService {
   private readonly logger = new Logger(UsersService.name);
 
+  /**
+   * Caché corta del usuario por id para JwtStrategy, que lo consulta en cada
+   * petición. Cada escritura de este service la invalida, así que un usuario
+   * desactivado o con tokenVersion nuevo se rechaza en la siguiente petición.
+   */
+  private readonly sessionCache = new Map<number, { user: User | null; expiresAt: number }>();
+
   constructor(
     @InjectRepository(User)
     private usersRepository: Repository<User>,
     private readonly emailService: EmailService,
+    @InjectModel(ApiKey.name)
+    private readonly apiKeyModel: Model<ApiKeyDocument>,
   ) {}
 
   /**
@@ -48,8 +81,44 @@ export class UsersService {
     return count > 0;
   }
 
+  /**
+   * Lanza si el id no es un entero positivo. Antes `findById(undefined)`
+   * llegaba a TypeORM como `where: {}` y devolvía el PRIMER usuario (el
+   * admin): un token sin `sub` terminaba con sesión de administrador.
+   */
   async findById(id: number): Promise<User | null> {
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      throw new BadRequestException('Id de usuario inválido');
+    }
     return this.usersRepository.findOne({ where: { id } });
+  }
+
+  /** Usuario para validar una sesión, con caché de SESSION_CACHE_TTL_MS. */
+  async findSessionUser(id: number): Promise<User | null> {
+    const hit = this.sessionCache.get(id);
+    if (hit && hit.expiresAt > Date.now()) return hit.user;
+    const user = await this.findById(id);
+    this.sessionCache.set(id, { user, expiresAt: Date.now() + SESSION_CACHE_TTL_MS });
+    return user;
+  }
+
+  private invalidateSession(id: number): void {
+    this.sessionCache.delete(id);
+  }
+
+  /**
+   * Invalida todas las sesiones abiertas del usuario (JwtStrategy compara el
+   * `tv` del token con esta columna). Se llama al cambiar la contraseña,
+   * desactivar, eliminar o reiniciar/regenerar el 2FA.
+   */
+  async bumpTokenVersion(id: number): Promise<void> {
+    await this.usersRepository.increment({ id }, 'tokenVersion', 1);
+    this.invalidateSession(id);
+  }
+
+  /** Último time-step TOTP aceptado: el mismo código no sirve dos veces. */
+  async setTotpLastStep(id: number, step: number): Promise<void> {
+    await this.usersRepository.update(id, { totpLastStep: step });
   }
 
   async findByIds(ids: number[]): Promise<Record<number, { name: string; email: string }>> {
@@ -105,6 +174,7 @@ export class UsersService {
       resetToken: null,
       resetTokenExpiresAt: null,
     });
+    await this.bumpTokenVersion(userId);
   }
 
   async findAll(): Promise<Omit<User, 'password'>[]> {
@@ -127,14 +197,13 @@ export class UsersService {
   async updatePermissions(
     id: number,
     permissions: string[],
-  ): Promise<Omit<User, 'password'>> {
+  ): Promise<PublicUser> {
     const user = await this.findById(id);
     if (!user) throw new NotFoundException('Usuario no encontrado');
     await this.usersRepository.update(id, { permissions });
+    this.invalidateSession(id);
     const updated = await this.findById(id);
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { password: _p, ...rest } = updated!;
-    return rest;
+    return toPublicUser(updated!);
   }
 
   async update(
@@ -146,7 +215,7 @@ export class UsersService {
       password?: string;
       documentNumber?: string | null;
     },
-  ): Promise<Omit<User, 'password'>> {
+  ): Promise<PublicUser> {
     const user = await this.findById(id);
     if (!user) throw new NotFoundException('Usuario no encontrado');
 
@@ -167,10 +236,10 @@ export class UsersService {
       changes.documentNumber = changes.documentNumber?.trim() || null;
     }
     await this.usersRepository.update(id, changes);
+    if (changes.password) await this.bumpTokenVersion(id);
+    else this.invalidateSession(id);
     const updated = await this.findById(id);
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { password: _p, ...rest } = updated!;
-    return rest;
+    return toPublicUser(updated!);
   }
 
   /**
@@ -188,22 +257,26 @@ export class UsersService {
       deletedAt: new Date(),
       deletedById: deletedById ?? null,
     });
+    await this.bumpTokenVersion(id);
+    // Sus API keys dejan de funcionar con él (ApiKeyGuard ya rechaza dueños
+    // eliminados; esto además las muestra como revocadas en el panel).
+    await this.apiKeyModel.updateMany({ createdById: id, isActive: true }, { isActive: false });
   }
 
-  async toggleActive(id: number): Promise<Omit<User, 'password'>> {
+  async toggleActive(id: number): Promise<PublicUser> {
     const user = await this.findById(id);
     if (!user) throw new NotFoundException('Usuario no encontrado');
     await this.usersRepository.update(id, { isActive: !user.isActive });
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { password: _p, ...rest } = { ...user, isActive: !user.isActive };
-    return rest;
+    await this.bumpTokenVersion(id);
+    return toPublicUser({ ...user, isActive: !user.isActive });
   }
 
   // ── 2FA (TOTP) ────────────────────────────────────────────────────────────
 
   /** Guarda el secret generado mientras el usuario aún no confirma el setup. */
   async setTotpSecret(id: number, secret: string): Promise<void> {
-    await this.usersRepository.update(id, { totpSecret: secret });
+    await this.usersRepository.update(id, { totpSecret: secret, totpLastStep: null });
+    this.invalidateSession(id);
   }
 
   /**
@@ -212,12 +285,16 @@ export class UsersService {
    * el próximo login regeneraría el secret y el QR compartido no serviría.
    */
   async setActiveTotpSecret(id: number, secret: string): Promise<void> {
-    await this.usersRepository.update(id, { totpSecret: secret, totpEnabled: true });
+    await this.usersRepository.update(id, { totpSecret: secret, totpEnabled: true, totpLastStep: null });
+    // Sin bumpTokenVersion: el admin puede generarse su propio QR y no debe
+    // quedar fuera de su sesión por eso.
+    this.invalidateSession(id);
   }
 
   /** Activa el 2FA tras la confirmación del primer código válido. */
   async enableTotp(id: number): Promise<void> {
     await this.usersRepository.update(id, { totpEnabled: true });
+    this.invalidateSession(id);
   }
 
   /**
@@ -235,9 +312,16 @@ export class UsersService {
     const targetBefore = await this.findById(id);
     if (!targetBefore) throw new NotFoundException('Usuario no encontrado');
 
-    await this.usersRepository.update(id, { totpSecret: null, totpEnabled: false });
+    await this.usersRepository.update(id, { totpSecret: null, totpEnabled: false, totpLastStep: null });
 
-    if (!actorId || actorId === id) return;
+    // Auto-reset: el usuario ya probó su contraseña y sigue trabajando (el
+    // modal se lo dice), así que su sesión sigue. Si lo hizo un admin sobre
+    // otro usuario (dispositivo perdido o comprometido), se cierran sus sesiones.
+    if (!actorId || actorId === id) {
+      this.invalidateSession(id);
+      return;
+    }
+    await this.bumpTokenVersion(id);
     try {
       const actor = await this.findById(actorId);
       await this.emailService.sendTwoFactorResetNotice({
@@ -250,17 +334,23 @@ export class UsersService {
     }
   }
 
-  /** Crea un admin inicial si no existe ningún usuario */
+  /**
+   * Crea el admin inicial solo si la tabla está vacía Y el entorno trae
+   * SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD (y opcional SEED_ADMIN_NAME).
+   * Sin esas variables no crea nada: las credenciales nunca van en el código.
+   */
   async seedAdmin(): Promise<void> {
     const count = await this.usersRepository.count();
-    if (count === 0) {
-      await this.create(
-        'Julian Leonardo Cobos Rodriguez',
-        'bi2@sarapacientes.com',
-        'Julian1030*',
-        UserRole.ADMIN,
-      );
-      console.log('Usuario admin seed creado: bi2@sarapacientes.com');
+    if (count > 0) return;
+    const email = process.env.SEED_ADMIN_EMAIL?.trim();
+    const password = process.env.SEED_ADMIN_PASSWORD;
+    if (!email || !password) {
+      this.logger.warn('No hay usuarios y faltan SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD: no se crea admin inicial.');
+      return;
     }
+    const name = process.env.SEED_ADMIN_NAME?.trim() || 'Administrador';
+    await this.create(name, email, password, UserRole.ADMIN);
+    this.logger.log(`Admin inicial creado: ${email}`);
   }
+
 }

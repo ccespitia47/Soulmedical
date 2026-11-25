@@ -1427,7 +1427,10 @@ export class TasksService {
   private async sendCreatorSummaryEmail(task: TaskDocument): Promise<void> {
     // Resolver email del creador. Si el usuario ya no existe (soft-deleted),
     // no mandamos nada — no vale la pena fallar por eso.
-    const creator = await this.usersService.findById(task.createdById);
+    // Sin createdById válido findById lanza; aquí no debe tumbar el envío.
+    const creator = await this.usersService
+      .findById(Number(task.createdById))
+      .catch(() => null);
     if (!creator?.email) return;
 
     // Detectar widgets tipo "quiz_score" en el snapshot del formulario.

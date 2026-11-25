@@ -14,7 +14,7 @@ import {
   Header,
   NotFoundException,
 } from '@nestjs/common';
-import { UsersService } from './users.service';
+import { UsersService, toPublicUser } from './users.service';
 import { TotpService } from '../auth/totp.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
@@ -80,7 +80,8 @@ export class UsersController {
       targetName: result.name,
       metadata: { email: result.email, role: result.role },
     });
-    return result;
+    // Sin hash de contraseña ni secretos en la respuesta.
+    return toPublicUser(result);
   }
 
   @Roles(UserRole.ADMIN)

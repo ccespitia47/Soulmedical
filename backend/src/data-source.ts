@@ -20,6 +20,9 @@ export const dataSourceOptions: DataSourceOptions = {
   database: process.env.DB_DATABASE || 'soulformsdb',
   entities: [User, AdminAction, PushSubscription],
   migrations: [__dirname + '/migrations/*{.ts,.js}'],
+  // `where: { id: undefined }` lanza en vez de ignorarse: por defecto TypeORM
+  // descarta la condición y devuelve el primer registro (el admin).
+  invalidWhereValuesBehavior: { undefined: 'throw' },
   synchronize: false,
   migrationsRun: false,
 };

@@ -18,34 +18,25 @@ export class ApiKeyGuard implements CanActivate {
     const found = await this.apiKeyModel.findOne({ key, isActive: true });
     if (!found) return false;
 
-    // Popula req.user con el owner de la key para que los controllers que leen
-    // req.user.id (POST /forms → createdById, etc.) funcionen igual que con JWT.
-    //
-    // Si el owner fue borrado/soft-deleted/inactivado, igual DEJAMOS pasar la
-    // request con req.user mínimo (solo id + authSource). Esto preserva la
-    // retrocompatibilidad para integraciones legacy (Power BI, scripts) que
-    // consumen endpoints que NO leen req.user (ej. GET /forms/:formId/submissions/export).
-    // Los endpoints que SÍ necesitan un user válido (POST /forms con
-    // PermissionsGuard) van a fallar más adelante con 403, con mensaje claro.
+    // La key actúa en nombre de su dueño: si el dueño ya no existe, fue
+    // eliminado o está inactivo, la key deja de servir. Antes se dejaba pasar
+    // con un req.user mínimo y una persona dada de baja seguía leyendo datos
+    // (exports, archivos) con la key que creó.
     const owner = await this.usersService
-      .findById(found.createdById)
+      .findById(Number(found.createdById))
       .catch(() => null);
-    if (owner && owner.isActive && !owner.deletedAt) {
-      request.user = {
-        id: owner.id,
-        email: owner.email,
-        role: owner.role,
-        name: owner.name,
-        authSource: 'api_key',
-        apiKeyName: found.name,
-      };
-    } else {
-      request.user = {
-        id: found.createdById,
-        authSource: 'api_key',
-        apiKeyName: found.name,
-      };
-    }
+    if (!owner || !owner.isActive || owner.deletedAt) return false;
+
+    // Popula req.user con el owner para que los controllers que leen
+    // req.user.id (POST /forms → createdById, etc.) funcionen igual que con JWT.
+    request.user = {
+      id: owner.id,
+      email: owner.email,
+      role: owner.role,
+      name: owner.name,
+      authSource: 'api_key',
+      apiKeyName: found.name,
+    };
     return true;
   }
 }

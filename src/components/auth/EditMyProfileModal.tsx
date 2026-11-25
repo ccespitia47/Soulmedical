@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { updateMyProfileApi } from "../../services/api";
+import { replaceSessionToken, updateMyProfileApi } from "../../services/api";
 import { useAuthStore } from "../../store/useAuthStore";
 import { sanitizePermissions } from "../../types/auth.types";
 import Icon from "../common/Icon";
@@ -63,6 +63,8 @@ export default function EditMyProfileModal({ onClose }: Props) {
       setError(res.error ?? "No se pudo actualizar el perfil.");
       return;
     }
+    // Cambio de contraseña: las demás sesiones se cerraron y esta recibe token nuevo.
+    if (res.data.access_token) replaceSessionToken(res.data.access_token);
     // Reflejar los cambios en el store local para que el sidebar y todo el
     // resto de la UI muestre el nuevo nombre/email inmediatamente sin
     // esperar un reload.

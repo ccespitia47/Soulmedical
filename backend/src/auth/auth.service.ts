@@ -16,6 +16,15 @@ import { RegisterDto } from './dto/register.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { getEffectivePermissions } from './permissions';
+import { AUD_2FA, SESSION_TOKEN_TYPE, SessionTokenPayload } from './session-token';
+import { LoginAttemptsService, loginKey, twoFactorKey } from './login-attempts.service';
+
+/** Hash de relleno para comparar cuando el correo no existe (misma latencia). */
+let dummyHashPromise: Promise<string> | null = null;
+function dummyPasswordHash(): Promise<string> {
+  dummyHashPromise ??= bcrypt.hash(randomBytes(16).toString('hex'), 12);
+  return dummyHashPromise;
+}
 
 @Injectable()
 export class AuthService {
@@ -24,6 +33,7 @@ export class AuthService {
     private jwtService: JwtService,
     private emailService: EmailService,
     private totpService: TotpService,
+    private attempts: LoginAttemptsService,
   ) {}
 
   // ── Login en dos pasos ──────────────────────────────────────────────────
@@ -34,24 +44,33 @@ export class AuthService {
   // que el cliente lo lleve a configurar el 2FA (obligatorio, no puede
   // saltarse este paso).
   async login(dto: LoginDto) {
-    const user = await this.usersService.findByEmail(dto.email);
+    const key = loginKey(dto.email);
+    this.attempts.assertAllowed(key);
 
-    if (!user || !user.isActive) {
+    const user = await this.usersService.findByEmail(dto.email);
+    // bcrypt se ejecuta SIEMPRE (con un hash de relleno si el correo no
+    // existe) para que el tiempo de respuesta no revele qué correos están
+    // registrados.
+    const passwordValid = await bcrypt.compare(
+      dto.password ?? '',
+      user?.password ?? (await dummyPasswordHash()),
+    );
+    if (!user || !passwordValid) {
+      this.attempts.recordFailure(key);
       throw new UnauthorizedException('Credenciales incorrectas');
     }
+    this.attempts.reset(key);
 
-    // Soft delete: cuentas eliminadas quedan en la BD (para conservar
-    // sus submissions viejas) pero no pueden entrar. Mensaje distinto
-    // que "credenciales incorrectas" para que el usuario sepa contactar
-    // a un admin en vez de intentar resetear contraseña.
+    // Soft delete: cuentas eliminadas quedan en la BD (para conservar sus
+    // submissions viejas) pero no pueden entrar. Mensaje distinto para que
+    // el usuario sepa contactar a un admin; solo se muestra con la
+    // contraseña correcta, así no sirve para averiguar qué cuentas existen.
     if (user.deletedAt) {
       throw new UnauthorizedException(
         'Cuenta no disponible. Contacta al administrador.',
       );
     }
-
-    const passwordValid = await bcrypt.compare(dto.password, user.password);
-    if (!passwordValid) {
+    if (!user.isActive) {
       throw new UnauthorizedException('Credenciales incorrectas');
     }
 
@@ -59,7 +78,7 @@ export class AuthService {
     if (user.totpEnabled && user.totpSecret) {
       const pendingToken = this.jwtService.sign(
         { sub: user.id, stage: '2fa_pending' },
-        { expiresIn: '5m' },
+        { expiresIn: '5m', audience: AUD_2FA },
       );
       return {
         requires2FA: true,
@@ -71,7 +90,7 @@ export class AuthService {
     // 2FA obligatorio pero aún no configurado → fuerza el setup.
     const setupToken = this.jwtService.sign(
       { sub: user.id, stage: '2fa_setup' },
-      { expiresIn: '10m' },
+      { expiresIn: '10m', audience: AUD_2FA },
     );
     return {
       requires2FA: true,
@@ -106,11 +125,7 @@ export class AuthService {
       throw new BadRequestException('No hay un proceso de configuración de 2FA en curso');
     }
 
-    const valid = await this.totpService.verifyToken(code, user.totpSecret);
-    if (!valid) {
-      throw new UnauthorizedException('Código incorrecto. Verifica la hora de tu dispositivo e intenta de nuevo.');
-    }
-
+    await this.checkTotpCode(user, code, 'Código incorrecto. Verifica la hora de tu dispositivo e intenta de nuevo.');
     await this.usersService.enableTotp(user.id);
     return this.issueFinalToken(user.id);
   }
@@ -123,12 +138,32 @@ export class AuthService {
       throw new UnauthorizedException('Sesión inválida, vuelve a iniciar sesión');
     }
 
-    const valid = await this.totpService.verifyToken(code, user.totpSecret);
-    if (!valid) {
-      throw new UnauthorizedException('Código incorrecto');
-    }
-
+    await this.checkTotpCode(user, code, 'Código incorrecto');
     return this.issueFinalToken(user.id);
+  }
+
+  /**
+   * Valida el código TOTP con límite de fallos por usuario y sin reutilizar
+   * códigos: guarda el time-step aceptado y rechaza ese o anteriores.
+   */
+  private async checkTotpCode(
+    user: { id: number; totpSecret: string | null; totpLastStep: number | null },
+    code: string,
+    errorMessage: string,
+  ): Promise<void> {
+    const key = twoFactorKey(user.id);
+    this.attempts.assertAllowed(key);
+    const step = await this.totpService.verifyTokenStep(
+      String(code ?? '').replace(/\s+/g, ''),
+      user.totpSecret ?? '',
+      user.totpLastStep,
+    );
+    if (step === null) {
+      this.attempts.recordFailure(key);
+      throw new UnauthorizedException(errorMessage);
+    }
+    this.attempts.reset(key);
+    await this.usersService.setTotpLastStep(user.id, step);
   }
 
   // Permite a un usuario (ya logueado) resetear su 2FA si perdió el dispositivo.
@@ -147,8 +182,10 @@ export class AuthService {
 
   private verifyShortToken(token: string, expectedStage: string): { sub: number; stage: string } {
     try {
-      const payload = this.jwtService.verify<{ sub: number; stage: string }>(token);
-      if (payload.stage !== expectedStage) {
+      const payload = this.jwtService.verify<{ sub: number; stage: string }>(token, {
+        audience: AUD_2FA,
+      });
+      if (payload.stage !== expectedStage || !Number.isSafeInteger(payload.sub)) {
         throw new UnauthorizedException('Token inválido para esta operación');
       }
       return payload;
@@ -171,7 +208,13 @@ export class AuthService {
       );
     }
 
-    const payload = { sub: user.id, email: user.email, role: user.role };
+    const payload: SessionTokenPayload = {
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+      typ: SESSION_TOKEN_TYPE,
+      tv: user.tokenVersion ?? 0,
+    };
     return {
       access_token: this.jwtService.sign(payload),
       user: {
@@ -297,7 +340,12 @@ export class AuthService {
       safe.password = changes.password;
     }
     if (changes.documentNumber !== undefined) safe.documentNumber = changes.documentNumber;
-    return this.usersService.update(userId, safe);
+    const updated = await this.usersService.update(userId, safe);
+    // Cambiar la contraseña cierra todas las sesiones (tokenVersion); a esta
+    // pestaña le devolvemos un token nuevo para que siga trabajando.
+    if (!safe.password) return updated;
+    const { access_token } = await this.issueFinalToken(userId);
+    return { ...updated, access_token };
   }
 
   async getProfile(userId: number) {

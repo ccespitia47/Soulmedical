@@ -50,6 +50,17 @@ export class User {
   @Column({ default: false })
   totpEnabled: boolean;
 
+  // Último time-step TOTP aceptado (unix/30). Un código cuyo time-step sea
+  // <= a este se rechaza: el mismo código no sirve dos veces.
+  @Column({ type: 'integer', nullable: true })
+  totpLastStep: number | null;
+
+  // Se incrementa al cambiar contraseña, desactivar, eliminar o reiniciar el
+  // 2FA. Las sesiones llevan el valor con el que se emitieron (`tv`) y
+  // JwtStrategy rechaza las que no coinciden.
+  @Column({ type: 'integer', default: 0 })
+  tokenVersion: number;
+
   /**
    * Número de documento (cédula, DNI, etc.). Se usa como contraseña del ZIP
    * cifrado que contiene los reportes de envíos que el usuario solicita por

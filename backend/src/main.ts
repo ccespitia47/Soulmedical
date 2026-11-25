@@ -1,13 +1,18 @@
 import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe } from '@nestjs/common';
 import { json, urlencoded } from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { applyTrustProxy } from './trust-proxy';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // req.ip = IP real del cliente detrás de Caddy (ver trust-proxy.ts).
+  applyTrustProxy(app);
 
   // Helmet: agrega headers HTTP de seguridad (HSTS, X-DNS-Prefetch-Control,
   // X-Frame-Options, Permitted-Cross-Domain-Policies, etc.). CSP la

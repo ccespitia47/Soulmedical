@@ -30,15 +30,30 @@ export class TotpService {
   }
 
   async verifyToken(token: string, secret: string): Promise<boolean> {
+    return (await this.verifyTokenStep(token, secret)) !== null;
+  }
+
+  /**
+   * Igual que verifyToken, pero devuelve el time-step del código aceptado (o
+   * null si no es válido). Con `afterTimeStep` rechaza los códigos de ese
+   * time-step o anteriores: guardar el devuelto impide reutilizar un código
+   * ya usado (alguien que lo vio por encima del hombro, un log, etc.).
+   */
+  async verifyTokenStep(
+    token: string,
+    secret: string,
+    afterTimeStep?: number | null,
+  ): Promise<number | null> {
     try {
       const result = await this.otp.verify({
         token,
         secret,
         epochTolerance: [30, 30],
+        ...(afterTimeStep != null ? { afterTimeStep } : {}),
       });
-      return result.valid;
+      return result.valid && 'timeStep' in result ? (result.timeStep as number) : null;
     } catch {
-      return false;
+      return null;
     }
   }
 }

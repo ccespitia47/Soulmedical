@@ -62,7 +62,9 @@ export class PermissionsGuard implements CanActivate {
     }
 
     const user = await this.usersService.findById(Number(userId));
-    if (!user) throw new ForbiddenException('Usuario no encontrado');
+    if (!user || !user.isActive || user.deletedAt) {
+      throw new ForbiddenException('Usuario no encontrado o inactivo');
+    }
 
     if (!required.some((p) => userHasPermission(user, p))) {
       throw new ForbiddenException(

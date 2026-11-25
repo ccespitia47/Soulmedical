@@ -1,5 +1,7 @@
 import { Module, OnModuleInit, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { MongooseModule } from '@nestjs/mongoose';
+import { ApiKey, ApiKeySchema } from '../api-keys/api-key.schema';
 import { User } from './user.entity';
 import { UsersService } from './users.service';
 import { UsersController } from './users.controller';
@@ -20,6 +22,8 @@ import { TotpService } from '../auth/totp.service';
 @Module({
   imports: [
     TypeOrmModule.forFeature([User]),
+    // UsersService desactiva las API keys de un usuario al eliminarlo.
+    MongooseModule.forFeature([{ name: ApiKey.name, schema: ApiKeySchema }]),
     EmailModule,
     forwardRef(() => AdminAuditModule),
     forwardRef(() => FormsModule),

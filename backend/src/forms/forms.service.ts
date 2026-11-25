@@ -11,6 +11,7 @@ import {
 import { ModuleRef } from '@nestjs/core';
 import { InjectModel } from '@nestjs/mongoose';
 import { JwtService } from '@nestjs/jwt';
+import { AUD_PUBLIC_FORM } from '../auth/session-token';
 import { Model } from 'mongoose';
 import * as crypto from 'crypto';
 import type { SubmissionsService } from '../submissions/submissions.service';
@@ -317,7 +318,9 @@ export class FormsService implements OnModuleInit {
     await this.otpModel.deleteOne({ _id: otp._id });
     const accessToken = this.jwtService.sign(
       { scope: 'public_form', formId, email },
-      { expiresIn: PUBLIC_FORM_ACCESS_TTL },
+      // Audience propia: JwtStrategy nunca lo acepta como sesión (antes daba
+      // la sesión del primer usuario de la BD, el admin).
+      { expiresIn: PUBLIC_FORM_ACCESS_TTL, audience: AUD_PUBLIC_FORM },
     );
     return { accessToken, expiresInMinutes: 30 };
   }
@@ -334,7 +337,7 @@ export class FormsService implements OnModuleInit {
         scope?: string;
         formId?: string;
         email?: string;
-      }>(token);
+      }>(token, { audience: AUD_PUBLIC_FORM });
       return payload.scope === 'public_form' && payload.formId === formId;
     } catch {
       return false;

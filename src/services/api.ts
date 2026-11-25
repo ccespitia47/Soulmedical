@@ -229,13 +229,20 @@ export function updateMyProfileApi(body: {
   password?: string;
   documentNumber?: string;
 }) {
-  return request<UserApiData>('/auth/profile', {
+  // Si se cambió la contraseña el backend cierra las demás sesiones y devuelve
+  // un token nuevo para esta pestaña (ver replaceSessionToken).
+  return request<UserApiData & { access_token?: string }>('/auth/profile', {
     method: 'PATCH',
     body: JSON.stringify(body),
   });
 }
 
 // --- Helpers de sesión ---
+
+/** Reemplaza solo el token guardado (p. ej. tras cambiar la contraseña). */
+export function replaceSessionToken(token: string) {
+  localStorage.setItem('token', token);
+}
 
 export function saveSession(token: string, user: AuthUser) {
   localStorage.setItem('token', token);
