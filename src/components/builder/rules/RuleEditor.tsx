@@ -23,6 +23,8 @@ const TRIGGER_TYPES = [
   // seleccionada (ej. "Id Paciente.nombres es Margarita"). RuleConditionRow
   // detecta el type y renderiza el dropdown de columna.
   "search",
+  // Firma: solo condiciones de "firmado / no firmado" (ver RuleConditionRow).
+  "signature",
 ];
 const UNTARGETABLE_TYPES: string[] = [];
 

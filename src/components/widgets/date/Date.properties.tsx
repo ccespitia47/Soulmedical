@@ -50,6 +50,14 @@ export default function DateProperties({ widget, updateWidget }: WidgetPropertie
           })} />
       </div>
 
+      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#111827", cursor: "pointer", marginBottom: 10 }}>
+        <input type="checkbox" checked={widget.config.defaultToday === true}
+          onChange={(e) => updateWidget(widget.id, {
+            config: { ...widget.config, defaultToday: e.target.checked },
+          })} />
+        <span>Usar la fecha de hoy por defecto</span>
+      </label>
+
       <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#111827", cursor: "pointer" }}>
         <input type="checkbox" checked={widget.required}
           onChange={(e) => updateWidget(widget.id, { required: e.target.checked })} />

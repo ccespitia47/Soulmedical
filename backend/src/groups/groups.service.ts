@@ -6,6 +6,7 @@ import { UserGroupMembership, UserGroupMembershipDocument } from './user-group-m
 import { UserFormAssignment, UserFormAssignmentDocument } from '../forms/user-form-assignment.schema';
 import { UsersService } from '../users/users.service';
 import { AssignmentHistoryService } from '../audit-history/assignment-history.service';
+import { foldText } from '../utils/accent-insensitive';
 
 @Injectable()
 export class GroupsService {
@@ -111,7 +112,7 @@ export class GroupsService {
     groupId: string,
     q: string,
   ): Promise<Array<{ id: number; name: string; email: string }>> {
-    const query = q.trim().toLowerCase();
+    const query = foldText(q.trim());
     if (!query) return [];
 
     const memberships = await this.getMembers(groupId);
@@ -125,8 +126,8 @@ export class GroupsService {
       const user = usersById[userId];
       if (!user) continue;
       if (
-        user.name.toLowerCase().includes(query) ||
-        user.email.toLowerCase().includes(query)
+        foldText(user.name).includes(query) ||
+        foldText(user.email).includes(query)
       ) {
         results.push({ id: userId, name: user.name, email: user.email });
         if (results.length >= 50) break;

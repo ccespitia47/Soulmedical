@@ -11,6 +11,7 @@ export const DateWidget: WidgetDefinition = {
   defaultConfig: {
     min: "",
     max: "",
+    defaultToday: false,
   },
   preview: Preview,
   properties: Properties,

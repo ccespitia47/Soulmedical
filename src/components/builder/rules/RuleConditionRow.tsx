@@ -28,6 +28,9 @@ const OPERATORS_WITH_VALUE: RuleOperator[] = [
   "has_value",
 ];
 
+// La firma es una imagen: solo tiene sentido preguntar si se firmó o no.
+const SIGNATURE_OPERATORS: RuleOperator[] = ["has_value", "is_empty", "not_empty"];
+
 const HAS_VALUE_OPTIONS: { value: string; label: string }[] = [
   { value: "si", label: "Si" },
   { value: "no", label: "No" },
@@ -66,6 +69,18 @@ export default function RuleConditionRow({
   const needsValue = OPERATORS_WITH_VALUE.includes(condition.operator);
 
   const isSearch = triggerWidget?.type === "search";
+  const isSignature = triggerWidget?.type === "signature";
+  const operators = (Object.keys(OPERATOR_LABELS) as RuleOperator[]).filter(
+    (op) => !isSignature || SIGNATURE_OPERATORS.includes(op),
+  );
+
+  // Al elegir una firma con un operador de texto ("es igual a"...), pasar a
+  // "tiene valor: Si", que es lo que el admin casi siempre quiere.
+  useEffect(() => {
+    if (isSignature && !SIGNATURE_OPERATORS.includes(condition.operator)) {
+      onUpdate({ operator: "has_value", value: "si" });
+    }
+  }, [isSignature, condition.operator, onUpdate]);
   const sheetsUrl =
     (triggerWidget?.config as { sheetsUrl?: string } | undefined)?.sheetsUrl?.trim() ??
     "";
@@ -161,9 +176,9 @@ export default function RuleConditionRow({
         className={SELECT_CLASS}
         style={{ flex: "0 0 150px", minWidth: 120 }}
       >
-        {Object.entries(OPERATOR_LABELS).map(([op, label]) => (
+        {operators.map((op) => (
           <option key={op} value={op}>
-            {label}
+            {OPERATOR_LABELS[op]}
           </option>
         ))}
       </select>

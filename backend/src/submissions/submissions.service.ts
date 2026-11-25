@@ -14,6 +14,7 @@ import { generateExcelTemplateHtml, type ExcelFieldMapping } from './excel-templ
 import { PlanningService } from './planning.service';
 import { UsersService } from '../users/users.service';
 import { Permission, userHasPermission } from '../auth/permissions';
+import { accentInsensitivePattern, foldText } from '../utils/accent-insensitive';
 
 const BINARY_WIDGET_TYPES = new Set(['signature', 'photo']);
 const GRIDFS_PREFIX = 'gridfs:';
@@ -456,9 +457,9 @@ export class SubmissionsService {
       };
     }
 
-    // Escapa caracteres especiales de regex para que el input del usuario se
-    // trate como texto literal, no como patrón (regex injection / ReDoS).
-    const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Patrón literal (escapado: sin regex injection / ReDoS) que además no
+    // distingue tildes: "bogota" encuentra "Bogotá" y al revés.
+    const escapedQuery = accentInsensitivePattern(query);
 
     if (fieldIds.length > 0) {
       // Filtro a nivel Mongo: $or sobre cada campo buscable declarado en la
@@ -485,7 +486,7 @@ export class SubmissionsService {
     // que hacemos un filtro simple en memoria sobre la representación en
     // string de `data`, acotado a un máximo de documentos candidatos para no
     // escanear toda la colección del formulario.
-    const regex = new RegExp(escapedQuery, 'i');
+    const needle = foldText(query);
     const candidates = await this.submissionModel
       .find({ formId, deletedAt: null })
       .sort({ submittedAt: -1 })
@@ -498,7 +499,7 @@ export class SubmissionsService {
       const asString = Object.values(data)
         .map((v) => String(v ?? ''))
         .join(' ␟ ');
-      if (regex.test(asString)) {
+      if (foldText(asString).includes(needle)) {
         results.push({ ...data });
         if (results.length >= cappedLimit) break;
       }

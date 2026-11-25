@@ -1,7 +1,11 @@
 import type { WidgetRenderProps } from "../../../types/widget.types";
+import { todayLocalIso } from "./today";
 
 export default function DateRender({ widget }: WidgetRenderProps) {
   const config = widget.config ?? {};
+  // Un valor prellenado (tarea, borrador) manda sobre "hoy por defecto".
+  const defaultValue =
+    (config.defaultValue as string) || (config.defaultToday ? todayLocalIso() : "");
   return (
     <div>
       <label style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
@@ -14,7 +18,7 @@ export default function DateRender({ widget }: WidgetRenderProps) {
         required={widget.required}
         min={(config.min as string) || undefined}
         max={(config.max as string) || undefined}
-        defaultValue={(config.defaultValue as string) || ""}
+        defaultValue={defaultValue}
         style={{
           width: "100%",
           padding: "8px 12px",

@@ -1,8 +1,25 @@
 import { useRef, useState, useCallback, useEffect } from "react";
 import type { WidgetRenderProps } from "../../../types/widget.types";
 
+/**
+ * Escribe el valor en el input del formulario y dispara `input` para que el
+ * onChange del <form> recalcule las reglas ("firma tiene valor: Si").
+ * Usa el setter nativo para que React detecte el cambio. Por eso el input es
+ * `type="text"` oculto: React no emite onChange para `type="hidden"`.
+ */
+function notifyForm(input: HTMLInputElement | null, value: string) {
+  if (!input) return;
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  setter?.call(input, value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 export default function SignatureRender({ widget }: WidgetRenderProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // true en cuanto se traza al menos un segmento. Sin esto, pasar el mouse
+  // por encima del recuadro (onMouseLeave) guardaba una firma en blanco.
+  const hasStrokesRef = useRef(false);
   const [isDrawing, setIsDrawing] = useState(false);
   const [signatureData, setSignatureData] = useState("");
 
@@ -68,22 +85,29 @@ export default function SignatureRender({ widget }: WidgetRenderProps) {
       ctx.lineJoin = "round";
       ctx.lineTo(x, y);
       ctx.stroke();
+      hasStrokesRef.current = true;
     },
     [isDrawing, getPosition, penColor, penWidth],
   );
 
   const stopDrawing = useCallback(() => {
+    if (!isDrawing) return;
     setIsDrawing(false);
     const canvas = canvasRef.current;
-    if (canvas) setSignatureData(canvas.toDataURL("image/png"));
-  }, []);
+    if (!canvas || !hasStrokesRef.current) return;
+    const data = canvas.toDataURL("image/png");
+    setSignatureData(data);
+    notifyForm(inputRef.current, data);
+  }, [isDrawing]);
 
   const clearCanvas = useCallback(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!ctx || !canvas) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    hasStrokesRef.current = false;
     setSignatureData("");
+    notifyForm(inputRef.current, "");
   }, []);
 
   useEffect(() => {
@@ -178,7 +202,7 @@ export default function SignatureRender({ widget }: WidgetRenderProps) {
           display: "block",
         }}
       />
-      <input type="hidden" name={widget.id} value={signatureData} readOnly />
+      <input ref={inputRef} type="text" hidden name={widget.id} value={signatureData} readOnly />
       <button
         type="button"
         onClick={clearCanvas}

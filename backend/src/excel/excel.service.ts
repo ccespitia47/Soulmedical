@@ -9,6 +9,7 @@ import {
 import { read, utils } from 'xlsx';
 import { GraphTokenService } from '../email/graph-token.service';
 import { ExcelCacheService } from './excel-cache.service';
+import { foldText } from '../utils/accent-insensitive';
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const SHAREPOINT_HOST_RE = /^https?:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.sharepoint\.com\//i;
@@ -72,11 +73,10 @@ export class ExcelService {
       resolvedKey = actualKey;
     }
 
-    const needle = q.toLowerCase();
+    // Sin distinguir tildes ni mayúsculas: "bogota" encuentra "Bogotá".
+    const needle = foldText(q.trim());
     return rows
-      .filter((r) =>
-        String(r[resolvedKey] ?? '').toLowerCase().includes(needle),
-      )
+      .filter((r) => foldText(r[resolvedKey]).includes(needle))
       .slice(0, 20);
   }
 

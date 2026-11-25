@@ -1,4 +1,5 @@
 import type { SearchWidgetConfig } from "../search.types";
+import { foldText } from "../../../../utils/foldText";
 
 type Row = Record<string, unknown>;
 
@@ -164,10 +165,12 @@ export async function searchGoogleSheets(config: SearchWidgetConfig, q: string):
   }
 
   // Búsqueda con query: filtro por columna configurada, primeros 20.
-  const searchCol = config.sheetsSearchCol ?? "";
-  const colIdx = Math.max(0, headers.findIndex((h) => h.toLowerCase() === searchCol.toLowerCase()));
+  // Sin distinguir tildes ni mayúsculas: "bogota" encuentra "Bogotá".
+  const searchCol = foldText(config.sheetsSearchCol ?? "");
+  const colIdx = Math.max(0, headers.findIndex((h) => foldText(h) === searchCol));
+  const needle = foldText(q.trim());
   return dataRows
-    .filter((r) => r[colIdx]?.toLowerCase().includes(q.toLowerCase()))
+    .filter((r) => foldText(r[colIdx]).includes(needle))
     .slice(0, 20)
     .map((r) => Object.fromEntries(headers.map((h, i) => [h, r[i] ?? ""])));
 }
