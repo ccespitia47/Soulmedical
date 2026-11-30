@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { widgetRegistry } from "../components/widgets/registry";
+import { normalizeWidgets } from "../utils/normalizeWidgets";
 import { evaluateRules, extractRowsFromValues } from "../utils/formRules";
 import type { FormRule, WidgetInstance } from "../types/widget.types";
 import QuizReviewModal from "../components/form/QuizReviewModal";
@@ -74,6 +75,7 @@ export default function PublicFormPage() {
           return;
         }
         const data = body as PublicForm;
+        data.widgets = normalizeWidgets(data.widgets);
         setForm(data);
         if (data.requiresEmailVerification && !data.verified) {
           setState("request_email");

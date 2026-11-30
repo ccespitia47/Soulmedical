@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { widgetRegistry } from "../components/widgets/registry";
+import { normalizeWidgets } from "../utils/normalizeWidgets";
 import { evaluateRules, extractRowsFromValues } from "../utils/formRules";
 import { generateExcelHtml } from "../utils/excelToHtml";
 import { htmlToPdfBase64 } from "../utils/pdfExporter";
@@ -223,7 +224,7 @@ export default function TaskPage() {
           ...(taskData.prefilledData ?? {}),
           ...(taskData.previousStepsData ?? {}),
         };
-        taskData.widgets = injectPrefill(taskData.widgets, heritage);
+        taskData.widgets = injectPrefill(normalizeWidgets(taskData.widgets), heritage);
         setTask(taskData);
         setFieldValues(heritage);
         setState("ready");

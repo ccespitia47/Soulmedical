@@ -5,6 +5,7 @@ import type { WidgetInstance } from "../types/widget.types";
 import { widgetRegistry } from "../components/widgets/registry";
 import { randomUUID } from "../utils/uuid";
 import { cloneWidgetWithNewId } from "../lib/widgetClone";
+import { normalizeWidget, normalizeWidgets } from "../utils/normalizeWidgets";
 
 interface BuilderState {
   widgets: WidgetInstance[];
@@ -24,13 +25,6 @@ interface BuilderState {
   insertWidget: (widget: WidgetInstance) => void;
 }
 
-// Garantiza que cada widget tenga `config` como objeto. Hubo widgets persistidos
-// (localStorage y payloads antiguos del backend) con config undefined/null, que
-// hacían crashear los renders al leer widget.config.X con el ErrorBoundary.
-const normalizeWidget = (w: WidgetInstance): WidgetInstance =>
-  w.config ? w : { ...w, config: {} };
-const normalizeWidgets = (ws: WidgetInstance[]): WidgetInstance[] =>
-  ws.map(normalizeWidget);
 
 export const useBuilderStore = create<BuilderState>()(
   persist(

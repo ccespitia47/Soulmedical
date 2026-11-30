@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { widgetRegistry } from "../components/widgets/registry";
+import { normalizeWidgets } from "../utils/normalizeWidgets";
 import { ShareSearchContext } from "../components/widgets/search/shareSearchContext";
 import { evaluateRules, extractRowsFromValues } from "../utils/formRules";
 import type { WidgetInstance, FormRule } from "../types/widget.types";
@@ -49,6 +50,7 @@ export default function TaskSharePage() {
           return;
         }
         const data: ShareData = await r.json();
+        data.widgets = normalizeWidgets(data.widgets);
         setState({ kind: "ready", data });
         setFieldValues(data.prefilledData ?? {});
       })

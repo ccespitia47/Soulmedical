@@ -16,6 +16,7 @@ import {
   type FormApiData,
   type FormSummaryData,
 } from "../services/api";
+import { normalizeWidgets } from "../utils/normalizeWidgets";
 
 function mapForm(f: FormApiData): FormItem {
   const singular = (f.emailTemplate ?? undefined) as EmailTemplate | undefined;
@@ -35,7 +36,7 @@ function mapForm(f: FormApiData): FormItem {
     name: f.name,
     createdAt: new Date(f.createdAt).toLocaleDateString("es-CO"),
     updatedAt: new Date(f.updatedAt).toLocaleDateString("es-CO"),
-    widgets: (f.schema?.widgets ?? []) as WidgetInstance[],
+    widgets: normalizeWidgets(f.schema?.widgets as WidgetInstance[] | undefined),
     rules: (f.schema?.rules ?? []) as FormRule[],
     emailTemplate: singular,
     emailTemplates,
