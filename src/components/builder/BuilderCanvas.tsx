@@ -172,9 +172,10 @@ function SortableItem({ widget, folderId, formId }: {
   );
 }
 
-export default function BuilderCanvas({ folderId, formId }: {
+export default function BuilderCanvas({ folderId, formId, formName }: {
   folderId?: string;
   formId?: string;
+  formName?: string;
 }) {
   const { widgets, moveWidget, clearSelection } = useBuilderStore();
 
@@ -195,8 +196,11 @@ export default function BuilderCanvas({ folderId, formId }: {
     <div style={{ maxWidth: 680, margin: "0 auto" }} onClick={clearSelection}>
       {/* Encabezado */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20 }}>
-        <h2 style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.02em", color: "#0f172a", margin: 0 }}>
-          Tu formulario
+        <h2
+          title={formName || undefined}
+          style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.02em", color: "#0f172a", margin: 0, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+        >
+          {formName?.trim() || "Tu formulario"}
         </h2>
         <span style={{
           display: "inline-flex", alignItems: "center", gap: 5,

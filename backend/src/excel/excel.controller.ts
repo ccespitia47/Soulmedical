@@ -116,11 +116,12 @@ export class ExcelController {
     @Body() body: { url?: string; q?: string; searchCol?: string },
     @Request() req: AuthRequest,
   ): Promise<{ rows: Record<string, unknown>[] }> {
-    if (!body?.url?.trim() || !body?.q?.trim() || !body?.searchCol?.trim()) {
-      throw new BadRequestException('Faltan campos: url, q, searchCol');
+    // `q` vacío es válido: devuelve la vista previa (primeras filas).
+    if (!body?.url?.trim() || !body?.searchCol?.trim() || (body.q != null && typeof body.q !== 'string')) {
+      throw new BadRequestException('Faltan campos: url, searchCol');
     }
     const url = body.url.trim();
-    const q = body.q.trim();
+    const q = (body.q ?? '').trim();
     const searchCol = body.searchCol.trim();
     await this.access.assertCanSearch(url, req.user);
     try {

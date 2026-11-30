@@ -61,7 +61,8 @@ export function useIdleLogout(enabled: boolean) {
         console.warn(
           "[idle] 30 minutos sin actividad. Cerrando sesión por seguridad.",
         );
-        clearSession();
+        // Al volver a entrar regresa a la misma página.
+        clearSession({ redirect: true, keepLocation: true });
       }, IDLE_LIMIT_MS);
     };
 

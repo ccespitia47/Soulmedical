@@ -106,9 +106,9 @@ describe('ExcelService', () => {
       expect(rows[0]['Nombre ']).toBe('Yeimer Alejandro');
     });
 
-    it('devuelve [] si q está vacío (fix M3)', async () => {
+    it('con q vacío devuelve la vista previa (primeras filas), igual que Sheets', async () => {
       const rows = await svc.searchRows('https://empresa.sharepoint.com/:x:/g/x', '', 'Nombre');
-      expect(rows).toEqual([]);
+      expect(rows.map((r) => r['Nombre'])).toEqual(['Ana Torres', 'Yeimer Alejandro', 'Yeisi Rodriguez']);
     });
   });
 

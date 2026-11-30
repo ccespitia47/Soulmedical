@@ -53,7 +53,7 @@ export default function ConsientifyShell({ usuario, onLogout }: Props) {
       />
       <main className="relative z-10 min-w-0 flex-1">
         <div data-testid="vista-consentimientos" hidden={vista !== "consentimientos"}>
-          <ConsentimientosPage />
+          <ConsentimientosPage activa={vista === "consentimientos"} />
         </div>
         <div data-testid="vista-registros" hidden={vista !== "registros"}>
           <ConsentRecordsPage activa={vista === "registros"} />

@@ -15,6 +15,7 @@ import {
 } from "../services/api";
 import { useTheme } from "../context/ThemeContext";
 import { useHomePersistence } from "../hooks/useHomePersistence";
+import { useUrlSync } from "../hooks/useUrlSync";
 import { useAuthStore } from "../store/useAuthStore";
 import { userHasPermission } from "../types/auth.types";
 import ConfirmModal from "../components/common/ConfirmModal";
@@ -58,6 +59,11 @@ export default function HomePage({ onOpenBuilder, onOpenForm, currentUser }: Hom
   const [expandedProjects, setExpandedProjects] = useState<Set<string>>(new Set());
   // Drawer del sidebar en móvil (en escritorio siempre visible).
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Proyecto y carpeta abiertos viven también en la URL: recargar la página
+  // vuelve a la misma carpeta en vez de a la vista inicial.
+  useUrlSync("project", selectedProjectId, selectProject);
+  useUrlSync("folder", selectedFolderId, selectFolder);
 
   useEffect(() => { loadProjects(); }, []);
   useEffect(() => { if (selectedProjectId) loadFolders(selectedProjectId); }, [selectedProjectId]);

@@ -28,6 +28,7 @@ import { BulkPdfService } from './bulk-pdf.service';
 import { FormsService } from '../forms/forms.service';
 import { FilesService } from '../files/files.service';
 import { interpolatePdfTemplate } from './pdf-interpolator';
+import { submissionPdfFilename } from './pdf-filename';
 import { FormSubmission, FormSubmissionDocument } from './form-submission.schema';
 import { AdminAuditService } from '../admin-audit/admin-audit.service';
 import {
@@ -112,9 +113,12 @@ export class RecordsController {
       filesService: this.filesService,
     });
     const buffer = await this.pdfRenderer.htmlToPdfBuffer(html);
-    const filename =
-      sub.pdfFilename ??
-      `registro_${sub.formId}_${sub.submittedAt.toISOString().slice(0, 10)}.pdf`;
+    // Nombre configurado en el formulario (con los datos del envío).
+    const filename = submissionPdfFilename(
+      form as unknown as Parameters<typeof submissionPdfFilename>[0],
+      sub as { data?: Record<string, unknown>; pdfFilename?: string | null },
+      `registro_${sub.formId}_${sub.submittedAt.toISOString().slice(0, 10)}.pdf`,
+    );
 
     // El endpoint sirve tanto el preview (modal) como el "descargar" real —
     // el server no sabe distinguirlos, y el modal PDF ya cuenta como "ver".

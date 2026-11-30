@@ -27,7 +27,11 @@ export async function encryptedZip(
 
     const archive = (archiver as any)('zip-encrypted', {
       zlib: { level: 6 },
-      encryptionMethod: 'aes256',
+      // ZipCrypto ("Zip 2.0"): lo abren con doble clic Windows y Mac. AES-256
+      // no lo soporta el descompresor nativo de Windows (listaba los PDF pero
+      // al extraer fallaba o los dejaba en blanco). El enlace de descarga ya
+      // exige 2FA y vence en 10 min; esta clave es la última barrera.
+      encryptionMethod: 'zip20',
       password,
     });
     archive.on('error', reject);

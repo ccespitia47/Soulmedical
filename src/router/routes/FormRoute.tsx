@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { goBack } from "../goBack";
 import FormPage from "../../pages/FormPage";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useFolderStore } from "../../store/useFolderStore";
@@ -8,6 +9,7 @@ import { ROLE_PERMISSIONS } from "../../types/auth.types";
 
 export default function FormRoute() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { folderId, formId } = useParams<{ folderId: string; formId: string }>();
   const user = useAuthStore((s) => s.currentUser);
   const { folders, loadAllFolders, loadFormDetails } = useFolderStore();
@@ -72,7 +74,7 @@ export default function FormRoute() {
       formName={form?.name ?? "Formulario"}
       widgets={form?.widgets ?? []}
       rules={form?.rules ?? []}
-      onClose={() => navigate(backTo)}
+      onClose={() => goBack(navigate, location.key, backTo)}
     />
   );
 }

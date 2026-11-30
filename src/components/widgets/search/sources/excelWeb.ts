@@ -32,11 +32,9 @@ export async function searchExcelWeb(
   config: SearchWidgetConfig,
   q: string,
 ): Promise<Row[]> {
-  // Con q vacío devolvemos vacío por ahora — el backend /excel/search
-  // no soporta preview sin query y agregarlo requiere modificar el flujo
-  // Graph API. Deferido; el modal mostrará "sin resultados" hasta que el
-  // usuario escriba (mismo UX que hoy para este source específico).
-  if (!config.excelUrl || !q.trim() || !config.excelSearchCol) return [];
+  // Con q vacío el backend devuelve las primeras 50 filas (vista previa al
+  // abrir el modal), igual que Google Sheets.
+  if (!config.excelUrl || !config.excelSearchCol) return [];
   const res = await fetch(`${API_URL}/excel/search`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },

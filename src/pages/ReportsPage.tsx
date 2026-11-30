@@ -3,6 +3,8 @@ import { useProjectStore } from "../store/useProjectStore";
 import { useFolderStore } from "../store/useFolderStore";
 import { requestReportByEmailApi } from "../services/api";
 import { useAuthStore } from "../store/useAuthStore";
+import { useUrlParam } from "../hooks/useUrlParam";
+import { useUrlSync } from "../hooks/useUrlSync";
 import type { FormItem } from "../types/folder.types";
 import type { WidgetInstance } from "../types/widget.types";
 import RecordsTable from "../components/reports/RecordsTable";
@@ -15,6 +17,7 @@ import Icon from "../components/common/Icon";
 import SelectMenu, { type SelectOption } from "../components/common/SelectMenu";
 
 type Tab = "excel" | "records" | "downloads-per-task";
+const REPORT_TABS: readonly Tab[] = ["excel", "records", "downloads-per-task"];
 
 export default function ReportsPage() {
   const { projects, selectedProjectId, selectProject, loadProjects } =
@@ -22,9 +25,11 @@ export default function ReportsPage() {
   const { folders, loadFolders, loadFormDetails } = useFolderStore();
   const currentUser = useAuthStore((s) => s.currentUser);
 
-  const [tab, setTab] = useState<Tab>("excel");
-  const [selectedFolderId, setSelectedFolderId] = useState("");
-  const [selectedFormId, setSelectedFormId] = useState("");
+  // Pestaña, carpeta y formulario viven en la URL: recargar conserva la vista.
+  const [tab, setTab] = useUrlParam<Tab>("rtab", "excel", REPORT_TABS);
+  const [selectedFolderId, setSelectedFolderId] = useUrlParam<string>("rfolder", "");
+  const [selectedFormId, setSelectedFormId] = useUrlParam<string>("rform", "");
+  useUrlSync("project", selectedProjectId, selectProject);
 
   useEffect(() => {
     loadProjects();

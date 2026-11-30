@@ -1,3 +1,5 @@
+import { currentLocation, loginUrlWithReturn } from '../utils/returnTo';
+
 const API_URL = `${import.meta.env.VITE_API_URL ?? 'http://localhost:3001'}/api`;
 
 type ApiResponse<T> = {
@@ -50,9 +52,8 @@ export async function request<T>(
         return { data: null, error: 'Sesión expirada' };
       }
       if (!isAuthFlowEndpoint) {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        window.location.href = '/';
+        // Sesión vencida: al login recordando la página actual.
+        clearSession({ redirect: true, keepLocation: true });
         return { data: null, error: 'Sesión expirada' };
       }
       const body = await response.json().catch(() => ({}));
@@ -268,7 +269,9 @@ export function getToken(): string | null {
  * Pasar `redirect: false` cuando llamamos desde un sitio donde React Router
  * ya va a navegar (evita doble navegación).
  */
-export function clearSession(opts: { redirect?: boolean } = { redirect: true }) {
+export function clearSession(
+  opts: { redirect?: boolean; keepLocation?: boolean } = { redirect: true },
+) {
   localStorage.removeItem('token');
   localStorage.removeItem('user');
   if (opts.redirect && typeof window !== 'undefined') {
@@ -276,7 +279,11 @@ export function clearSession(opts: { redirect?: boolean } = { redirect: true }) 
     // su propio login (no al login general de Grupo Soul).
     const path = window.location.pathname;
     const target = path.startsWith('/consientify') ? '/consientify/login' : '/login';
-    window.location.replace(target);
+    // keepLocation: la sesión se cerró sola (vencida/inactividad), no por el
+    // botón "Cerrar sesión" → al volver a entrar regresa a la misma página.
+    window.location.replace(
+      opts.keepLocation ? loginUrlWithReturn(target, currentLocation()) : target,
+    );
   }
 }
 
@@ -694,6 +701,25 @@ export async function getReportDownloadMetaApi(token: string) {
 }
 
 /**
+ * Nombre del archivo desde Content-Disposition. Prefiere `filename*`
+ * (RFC 5987, UTF-8) y decodifica el `filename` que el backend manda con
+ * encodeURIComponent — sin esto "Juan Pérez.pdf" se guardaba como
+ * "Juan%20P%C3%A9rez.pdf".
+ */
+export function filenameFromDisposition(header: string | null, fallback: string): string {
+  const disp = header ?? '';
+  const star = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(disp);
+  const plain = /filename\s*=\s*"?([^";]+)"?/i.exec(disp);
+  const raw = star?.[1] ?? plain?.[1];
+  if (!raw) return fallback;
+  try {
+    return decodeURIComponent(raw.trim()) || fallback;
+  } catch {
+    return raw.trim() || fallback;
+  }
+}
+
+/**
  * POST al endpoint de descarga. El backend responde con el `.xlsx` cifrado
  * como blob binario. NO usamos la función `request<T>` común porque no
  * devuelve JSON. Aquí manejamos fetch manual para poder capturar el blob.
@@ -721,10 +747,10 @@ export async function downloadReportApi(
     }
 
     const blob = await res.blob();
-    // Extraer filename del Content-Disposition (RFC 5987 con encodeURIComponent).
-    const disp = res.headers.get('Content-Disposition') ?? '';
-    const match = disp.match(/filename="([^"]+)"/);
-    const filename = match ? decodeURIComponent(match[1]) : 'reporte.xlsx';
+    // Sin Content-Disposition legible, la extensión sale del tipo real (un
+    // ZIP de PDFs guardado como .xlsx no abría).
+    const fallback = blob.type.includes('zip') ? 'reporte.zip' : 'reporte.xlsx';
+    const filename = filenameFromDisposition(res.headers.get('Content-Disposition'), fallback);
     return { data: { blob, filename }, error: null };
   } catch {
     return { data: null, error: 'No se pudo conectar con el servidor' };
@@ -898,9 +924,7 @@ export async function getSubmissionPdfBlobApi(
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (resp.status === 401) {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      window.location.href = '/';
+      clearSession({ redirect: true, keepLocation: true });
       return { blob: null, filename: '', error: 'Sesión expirada' };
     }
     if (!resp.ok) {
@@ -908,9 +932,8 @@ export async function getSubmissionPdfBlobApi(
       return { blob: null, filename: '', error: msg || `Error ${resp.status}` };
     }
     const blob = await resp.blob();
-    const disp = resp.headers.get('Content-Disposition') ?? '';
-    const match = /filename="?([^"]+)"?/i.exec(disp);
-    return { blob, filename: match?.[1] ?? 'registro.pdf', error: null };
+    const filename = filenameFromDisposition(resp.headers.get('Content-Disposition'), 'registro.pdf');
+    return { blob, filename, error: null };
   } catch {
     return { blob: null, filename: '', error: 'No se pudo conectar con el servidor' };
   }

@@ -164,6 +164,7 @@ export default function BuilderLayout({ folderId, formId, onBack }: { folderId?:
   const versions = form?.versions ?? [];
   const currentVersion = form?.currentVersion ?? 0;
   const formStatus = form?.status ?? "draft";
+  const canPublish = currentUser?.role === "admin";
 
   const handleSave = () => {
     if (!folderId || !formId) return;
@@ -174,7 +175,7 @@ export default function BuilderLayout({ folderId, formId, onBack }: { folderId?:
 
   // ── PUNTO 1: al publicar, guardar y volver a formularios ──────────────────
   const handlePublish = (note: string) => {
-    if (!folderId || !formId) return;
+    if (!folderId || !formId || !canPublish) return;
     saveFormWidgets(folderId, formId, widgets);
     publishForm(folderId, formId, currentUser?.name ?? "Admin", note);
     setShowPublishModal(false);
@@ -250,11 +251,15 @@ export default function BuilderLayout({ folderId, formId, onBack }: { folderId?:
             <Icon name={saveStatus === "saving" ? "refresh" : saveStatus === "saved" ? "checkCircle" : "save"} size={14} className={saveStatus === "saving" ? "animate-spin" : ""} />
             {saveStatus === "saving" ? "Guardando..." : saveStatus === "saved" ? "Guardado" : "Guardar"}
           </button>
+          {/* Publicar es exclusivo de admin: quien solo tiene permiso de
+              editar formularios guarda, pero no publica. */}
+          {canPublish && (
           <button onClick={() => setShowPublishModal(true)} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 16px", borderRadius: 8, border: "none", background: "linear-gradient(135deg, #00c2a8, #0891b2)", color: "#fff", cursor: "pointer", fontSize: 12, fontWeight: 700, fontFamily: "inherit", boxShadow: "0 4px 14px -4px rgba(0,194,168,0.55)", transition: "all 0.2s ease-out" }}
             onMouseOver={(e) => { e.currentTarget.style.transform = "translateY(-1px)"; e.currentTarget.style.boxShadow = "0 10px 24px -6px rgba(0,194,168,0.6)"; }}
             onMouseOut={(e) => { e.currentTarget.style.transform = "none"; e.currentTarget.style.boxShadow = "0 4px 14px -4px rgba(0,194,168,0.55)"; }}>
             <Icon name="rocket" size={14} /> Guardar y Publicar
           </button>
+          )}
           <button onClick={onBack} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 8, border: "1.5px solid #e2e8f0", background: "#fff", cursor: "pointer", fontSize: 12, fontWeight: 600, color: "#64748b", fontFamily: "inherit", transition: "all 0.15s ease" }}
             onMouseOver={(e) => { e.currentTarget.style.borderColor = "#fecaca"; e.currentTarget.style.color = "#dc2626"; }}
             onMouseOut={(e) => { e.currentTarget.style.borderColor = "#e2e8f0"; e.currentTarget.style.color = "#64748b"; }}>
@@ -265,7 +270,7 @@ export default function BuilderLayout({ folderId, formId, onBack }: { folderId?:
 
       <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
         <div style={{ width: 256, flexShrink: 0, borderRight: "1px solid #e2e8f0", overflowY: "auto", background: "#ffffff", display: "flex", flexDirection: "column" }} className="sf-hide-mobile"><WidgetPalette /></div>
-        <main style={{ flex: 1, overflowY: "auto", padding: 24, background: "#f0f4f8" }}><BuilderCanvas folderId={folderId} formId={formId} /></main>
+        <main style={{ flex: 1, overflowY: "auto", padding: 24, background: "#f0f4f8" }}><BuilderCanvas folderId={folderId} formId={formId} formName={form?.name} /></main>
         <div style={{ width: rightPanelWidth, flexShrink: 0, borderLeft: "1px solid #e2e8f0", overflowY: "auto", background: "#ffffff", transition: "width 0.2s ease" }} className="sf-hide-mobile">
           {rightPanelMode === "versions" ? <VersionHistoryPanel versions={versions} currentVersion={currentVersion} onRevert={handleRevert} onClose={() => setShowVersionHistory(false)} />
             : rightPanelMode === "rules" ? <RulesPanel widgets={widgets} rules={rules} onChange={(r) => folderId && formId && saveFormRules(folderId, formId, r)} onClose={() => setShowRulesPanel(false)} />

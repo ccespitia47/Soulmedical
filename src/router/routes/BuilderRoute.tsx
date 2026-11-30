@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
+import { goBack } from "../goBack";
 import BuilderPage from "../../pages/BuilderPage";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useFolderStore } from "../../store/useFolderStore";
@@ -8,6 +9,7 @@ import { ROLE_PERMISSIONS, userHasPermission } from "../../types/auth.types";
 
 export default function BuilderRoute() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { folderId, formId } = useParams<{ folderId: string; formId: string }>();
   const user = useAuthStore((s) => s.currentUser);
   const { folders, loadAllFolders } = useFolderStore();
@@ -57,7 +59,7 @@ export default function BuilderRoute() {
     <BuilderPage
       folderId={folderId}
       formId={formId}
-      onBack={() => navigate(backTo)}
+      onBack={() => goBack(navigate, location.key, backTo)}
     />
   );
 }

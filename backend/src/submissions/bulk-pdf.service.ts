@@ -17,6 +17,7 @@ import { AdminAuditService } from '../admin-audit/admin-audit.service';
 import { AdminActionType, AdminActionTargetType } from '../admin-audit/admin-action.entity';
 import { interpolatePdfTemplate } from './pdf-interpolator';
 import { encryptedZip } from './zip-crypto';
+import { submissionPdfFilename, uniqueFilenames } from './pdf-filename';
 
 const MAX_PDFS = 500;
 const RENDER_CONCURRENCY = 3;
@@ -129,13 +130,18 @@ export class BulkPdfService {
         filesService: this.filesService,
       });
       const buffer = await this.pdfRenderer.htmlToPdfBuffer(html);
-      const name =
-        sub.pdfFilename ??
-        `registro_${new Date(sub.submittedAt).toISOString().slice(0, 10)}_${sub._id}.pdf`;
+      const name = submissionPdfFilename(
+        form as unknown as Parameters<typeof submissionPdfFilename>[0],
+        sub,
+        `registro_${new Date(sub.submittedAt).toISOString().slice(0, 10)}_${sub._id}.pdf`,
+      );
       return { name, buffer };
     });
 
-    const files = rendered.filter((r): r is { name: string; buffer: Buffer } => r != null);
+    const ok = rendered.filter((r): r is { name: string; buffer: Buffer } => r != null);
+    // Nombres repetidos dentro del ZIP rompían la descompresión.
+    const names = uniqueFilenames(ok.map((f) => f.name));
+    const files = ok.map((f, i) => ({ name: names[i], buffer: f.buffer }));
     if (files.length === 0) {
       await this.audit.log({
         actor: { id: userId, name: actor.name, role: actor.role },

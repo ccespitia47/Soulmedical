@@ -12,6 +12,9 @@ import ConfirmModal from "../components/common/ConfirmModal";
 import UserListItem from "../components/users/UserListItem";
 import UserFormModal, { type UserFormValues } from "../components/users/UserFormModal";
 import Icon from "../components/common/Icon";
+import { useUrlParam } from "../hooks/useUrlParam";
+
+const USER_TABS = ["usuarios", "grupos"] as const;
 
 const EMPTY_FORM: UserFormValues = {
   name: "",
@@ -26,7 +29,8 @@ export default function UsersPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const [mainTab, setMainTab] = useState<"usuarios" | "grupos">("usuarios");
+  // Pestaña en la URL: recargar conserva "Grupos".
+  const [mainTab, setMainTab] = useUrlParam<"usuarios" | "grupos">("utab", "usuarios", USER_TABS);
   const [showNewUser, setShowNewUser] = useState(false);
   const [editingUser, setEditingUser] = useState<UserApiData | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<UserApiData | null>(null);

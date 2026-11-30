@@ -34,6 +34,7 @@ import type { EmailRecipient } from '../email/email.types';
 import { rebuildAssignmentIndexes } from './user-form-assignment-indexes';
 import { resolveAccessibleFormIds } from './assignment-resolver';
 import type { AssignmentRow } from './assignment-resolver';
+import { buildPlaceholderValues, type PlaceholderWidget } from './placeholder-values';
 
 // Vida del OTP de acceso a formularios públicos (decisión del producto).
 const OTP_TTL_MINUTES = 2;
@@ -768,132 +769,8 @@ export class FormsService implements OnModuleInit {
     //
     // Espejamos exactamente la función normalizeKey de src/utils/placeholders.ts.
     // Si esa función cambia, hay que sincronizar aquí también.
-    type SearchCol = { key: string; label?: string };
-    const widgets = (form.schema as {
-      widgets?: Array<{
-        id: string;
-        type?: string;
-        label?: string;
-        placeholder?: string;
-        config?: { displayColumns?: SearchCol[]; sheetColumns?: string[] };
-      }>;
-    }).widgets ?? [];
-    // Dos normalizadores en paralelo (espejan src/utils/placeholders.ts):
-    //   - toCamelKey: la nueva canónica que ve el admin en los chips.
-    //   - normalizeKey: la vieja (lowercase), que seguimos emitiendo para
-    //     que plantillas creadas antes del cambio sigan resolviendo.
-    const normalizeKey = (label: string): string =>
-      (label ?? '').toLowerCase().replace(/\s+/g, '').replace(/[^a-z0-9]/gi, '');
-    const MAX_AUTO = 30;
-    const toCamelKey = (label: string): string => {
-      const cleaned = (label ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '');
-      const tokens = cleaned.split(/[^a-zA-Z0-9]+|(?<=[a-z])(?=[A-Z])/).filter(Boolean);
-      if (tokens.length === 0) return '';
-      const toCamel = (ts: string[]): string => {
-        const [first, ...rest] = ts;
-        return (
-          first.toLowerCase() +
-          rest.map((t) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase()).join('')
-        );
-      };
-      const full = toCamel(tokens);
-      if (full.length <= MAX_AUTO) return full;
-      const kept: string[] = [tokens[0]];
-      for (let i = 1; i < tokens.length; i++) {
-        if (toCamel([...kept, tokens[i]]).length > MAX_AUTO) break;
-        kept.push(tokens[i]);
-      }
-      return toCamel(kept);
-    };
-    // Mapa widgetId → { camelKey, legacyKey }: usa `widget.placeholder`
-    // manual si existe, sino el label normalizado con sufijo numérico
-    // determinístico para desambiguar labels duplicados.
-    const keyById = new Map<string, { camel: string; legacy: string }>();
-    // Mapa widgetId → columnas fuente (si es search): sheetColumns > displayColumns.
-    const searchColsById = new Map<string, string[]>();
-    {
-      const used = new Map<string, number>();
-      const usedLegacy = new Map<string, number>();
-      const assign = (base: string, counter: Map<string, number>) => {
-        const current = counter.get(base) ?? 0;
-        counter.set(base, current + 1);
-        return current === 0 ? base : `${base}${current}`;
-      };
-      for (const w of widgets) {
-        if (!w.id) continue;
-        const manual = (w.placeholder ?? '').trim();
-        const camelBase = manual ? toCamelKey(manual) : toCamelKey(w.label ?? '');
-        const legacyBase = manual ? normalizeKey(manual) : normalizeKey(w.label ?? '');
-        if (!camelBase) continue;
-        keyById.set(w.id, {
-          camel: assign(camelBase, used),
-          legacy: legacyBase ? assign(legacyBase, usedLegacy) : '',
-        });
-        if (w.type === 'search') {
-          const sheetCols = w.config?.sheetColumns ?? [];
-          const displayCols = w.config?.displayColumns ?? [];
-          const sources = sheetCols.length > 0
-            ? sheetCols
-            : displayCols.map((c) => c.key).filter(Boolean);
-          if (sources.length > 0) searchColsById.set(w.id, sources);
-        }
-      }
-    }
-
-    const values: Record<string, string> = {};
-    const labeledValues: Record<string, string> = {};
-    const putDual = (camelKey: string, legacyKey: string, value: string) => {
-      values[camelKey] = value;
-      values[`\${${camelKey}}`] = value;
-      labeledValues[camelKey] = value;
-      if (legacyKey && legacyKey !== camelKey) {
-        values[legacyKey] = value;
-        values[`\${${legacyKey}}`] = value;
-        labeledValues[legacyKey] = value;
-      }
-    };
-    for (const [widgetId, rawVal] of Object.entries(submissionDoc.data ?? {})) {
-      const str = rawVal == null ? '' : String(rawVal);
-      // Compat con quien ya usa widget.id directamente como key:
-      values[widgetId] = str;
-      values[`\${${widgetId}}`] = str;
-      const keys = keyById.get(widgetId);
-      if (keys) putDual(keys.camel, keys.legacy, str);
-    }
-
-    // Expone cada columna de un widget `search` como `${widgetKey.col}`
-    // (camelCase + legacy lowercase). La fila completa viaja en
-    // data[`${widgetId}__row`] serializada como JSON. Espeja la lógica
-    // de src/utils/placeholders.ts.
-    for (const [widgetId, sources] of searchColsById) {
-      const keys = keyById.get(widgetId);
-      if (!keys) continue;
-      const rowRaw = submissionDoc.data?.[`${widgetId}__row`];
-      let row: Record<string, unknown> = {};
-      if (typeof rowRaw === 'string' && rowRaw) {
-        try {
-          const parsed = JSON.parse(rowRaw);
-          if (parsed && typeof parsed === 'object') {
-            row = parsed as Record<string, unknown>;
-          }
-        } catch { /* fila mal formada: columnas vacías */ }
-      }
-      const seen = new Set<string>();
-      for (const sourceKey of sources) {
-        if (!sourceKey || seen.has(sourceKey)) continue;
-        seen.add(sourceKey);
-        const colCamel = toCamelKey(sourceKey);
-        const colLegacy = normalizeKey(sourceKey);
-        if (!colCamel) continue;
-        const v = row[sourceKey];
-        const vs = v == null ? '' : typeof v === 'string' ? v : String(v);
-        putDual(
-          `${keys.camel}.${colCamel}`,
-          keys.legacy && colLegacy ? `${keys.legacy}.${colLegacy}` : '',
-          vs,
-        );
-      }
-    }
+    const widgets = (form.schema as { widgets?: PlaceholderWidget[] }).widgets ?? [];
+    const { values, labeledValues } = buildPlaceholderValues(widgets, submissionDoc.data ?? {});
 
     // Nombre del PDF adjunto: usa el pdfFilename configurado (con placeholders
     // interpolados) para que llegue con el mismo formato que Sara configuró en

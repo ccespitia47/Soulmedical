@@ -1,14 +1,32 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ConsentForm from "../components/consents/ConsentForm";
 import { CONSENT_TYPES } from "../components/consents/definitions";
 import type { ConsentTipo } from "../components/consents/definitions";
 import Icon from "../components/common/Icon";
+import { useUrlParam } from "../hooks/useUrlParam";
+
+const TIPOS = CONSENT_TYPES.map((t) => t.tipo) as readonly ConsentTipo[];
+
+type Props = {
+  /** La vista está visible (el shell mantiene montadas todas sus vistas). */
+  activa?: boolean;
+};
 
 // Hoja "Consentimientos": punto de entrada del módulo de consentimientos.
 // Muestra un selector de tarjetas (una por tipo de `CONSENT_TYPES`) y, al
 // elegir una, renderiza el formulario genérico `ConsentForm` para ese tipo.
-export default function ConsentimientosPage() {
-  const [tipo, setTipo] = useState<ConsentTipo | null>(null);
+//
+// El tipo elegido se refleja en la URL (`?tipo=`) para que recargar no
+// devuelva al selector. El estado local manda: al ir a Registros la URL
+// pierde `?tipo=` pero el formulario sigue abierto con lo escrito; al volver
+// se escribe de nuevo en la URL.
+export default function ConsentimientosPage({ activa = true }: Props) {
+  const [tipoUrl, setTipoUrl] = useUrlParam<ConsentTipo | "">("tipo", "", TIPOS);
+  const [tipo, setTipo] = useState<ConsentTipo | null>(() => tipoUrl || null);
+
+  useEffect(() => {
+    if (activa && (tipoUrl || null) !== tipo) setTipoUrl(tipo);
+  }, [activa, tipo, tipoUrl, setTipoUrl]);
 
   if (tipo) {
     return <ConsentForm tipo={tipo} onBack={() => setTipo(null)} />;

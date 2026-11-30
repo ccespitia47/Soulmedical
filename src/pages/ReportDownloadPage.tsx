@@ -120,7 +120,9 @@ export default function ReportDownloadPage() {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    URL.revokeObjectURL(url);
+    // Liberar después: revocar en el mismo tick puede cortar la descarga
+    // (Firefox/Safari/app instalada) y dejar el ZIP incompleto/corrupto.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
     setState({ kind: "done", filename: res.data.filename });
   };
 

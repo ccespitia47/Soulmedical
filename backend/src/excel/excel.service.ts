@@ -55,13 +55,15 @@ export class ExcelService {
     q: string,
     searchCol: string,
   ): Promise<Record<string, unknown>[]> {
-    if (!q.trim()) return [];
     const buffer = await this.fetchXlsx(url);
     const wb = read(buffer, { type: 'buffer' });
     const sheetName = wb.SheetNames[0];
     if (!sheetName) return [];
     const ws = wb.Sheets[sheetName];
     const rows = utils.sheet_to_json<Record<string, unknown>>(ws);
+    // Sin texto: vista previa con las primeras 50 filas (igual que Sheets),
+    // para que el buscador muestre la lista apenas se abre.
+    if (!q.trim()) return rows.slice(0, 50);
     const target = searchCol.trim();
 
     // Resolver el key real: sheet_to_json keya por header raw, pero

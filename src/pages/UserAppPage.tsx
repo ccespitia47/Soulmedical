@@ -4,6 +4,7 @@ import { useProjectStore } from "../store/useProjectStore";
 import { useAuthStore } from "../store/useAuthStore";
 import { getMyTasksApi, getMySubmissionsApi } from "../services/api";
 import { listDrafts } from "../utils/formDrafts";
+import { useUrlParam } from "../hooks/useUrlParam";
 import MyTasksList from "../components/userapp/MyTasksList";
 import MySubmissionsList from "../components/userapp/MySubmissionsList";
 import MyDraftsList from "../components/userapp/MyDraftsList";
@@ -20,6 +21,7 @@ import Avatar from "../components/common/Avatar";
 import type { AuthUser } from "../types/auth.types";
 
 type AppSection = "forms" | "tasks" | "drafts" | "sent";
+const APP_SECTIONS: readonly AppSection[] = ["forms", "tasks", "drafts", "sent"];
 
 // Usamos Pick para aceptar tanto AuthUser como AppUser
 type UserForApp = Pick<AuthUser, "name" | "role" | "avatar" | "assignments"> & { id?: number; email?: string };
@@ -36,14 +38,17 @@ export default function UserAppPage({ user, onFillForm, onLogout, onSwitchToAdmi
   const { projects, loadProjects } = useProjectStore();
 
   const { currentUser } = useAuthStore();
-  const [section, setSection] = useState<AppSection>("forms");
+  // Sección y proyecto viven en la URL: al recargar se vuelve a la misma vista.
+  const [section, setSection] = useUrlParam<AppSection>("section", "forms", APP_SECTIONS);
   const [pendingCount, setPendingCount] = useState(0);
   const [draftsCount, setDraftsCount] = useState(0);
   const [sentCount, setSentCount] = useState(0);
   const [search, setSearch] = useState("");
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
-    projects.length > 0 ? projects[0].id : null
-  );
+  const [projectParam, setProjectParam] = useUrlParam<string>("project", "");
+  // Si el proyecto de la URL ya no está disponible, se usa el primero.
+  const selectedProjectId =
+    projects.find((p) => p.id === projectParam)?.id ?? projects[0]?.id ?? null;
+  const setSelectedProjectId = (id: string) => setProjectParam(id);
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
   // Drawer del sidebar en móvil (en escritorio siempre visible).
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -84,12 +89,6 @@ export default function UserAppPage({ user, onFillForm, onLogout, onSwitchToAdmi
   useEffect(() => {
     loadProjects();
   }, [loadProjects]);
-
-  useEffect(() => {
-    if (!selectedProjectId && projects.length > 0) {
-      setSelectedProjectId(projects[0].id);
-    }
-  }, [projects, selectedProjectId]);
 
   useEffect(() => {
     if (selectedProjectId) {

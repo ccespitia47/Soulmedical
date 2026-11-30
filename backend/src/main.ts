@@ -44,6 +44,9 @@ async function bootstrap() {
       return callback(new Error(`Origin ${origin} no permitido por CORS`), false);
     },
     credentials: true,
+    // El navegador solo deja leer Content-Disposition (nombre del PDF/ZIP
+    // descargado) si se expone explícitamente en peticiones cross-origin.
+    exposedHeaders: ['Content-Disposition'],
   });
 
   // Logging de requests para diagnóstico.
