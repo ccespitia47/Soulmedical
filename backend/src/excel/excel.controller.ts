@@ -14,6 +14,7 @@ import { PermissionsGuard } from '../auth/permissions.guard';
 import { RequirePermission } from '../auth/permissions.decorator';
 import { Permission } from '../auth/permissions';
 import { ExcelService } from './excel.service';
+import { ExcelAccessService } from './excel-access.service';
 import { AdminAuditService } from '../admin-audit/admin-audit.service';
 import {
   AdminActionType,
@@ -52,6 +53,7 @@ export class ExcelController {
   constructor(
     private readonly excelService: ExcelService,
     private readonly auditService: AdminAuditService,
+    private readonly access: ExcelAccessService,
   ) {}
 
   /**
@@ -102,11 +104,11 @@ export class ExcelController {
    * Búsqueda case-insensitive en el Excel. Devuelve máx. 20 filas que
    * contengan `q` en la columna `searchCol`.
    *
-   * Sin @RequirePermission: cualquier usuario autenticado que este
-   * llenando un formulario con widget "search" configurado sobre Excel
-   * puede consultar. El PermissionsGuard a nivel de clase se auto-desactiva
-   * cuando el handler no declara permiso. Throttle bajado a 30/min para
-   * mitigar abuso, y cada llamada queda en el audit trail (I4).
+   * Sin @RequirePermission, pero la URL debe estar configurada en un
+   * formulario al que el usuario tiene acceso o en una tarea activa suya
+   * (ExcelAccessService); si no, 403. Quien tiene FORMS_EDIT puede usar
+   * cualquier URL de SharePoint (vista previa del constructor). Throttle
+   * 30/min y cada llamada queda en el audit trail (I4).
    */
   @Post('search')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
@@ -120,6 +122,7 @@ export class ExcelController {
     const url = body.url.trim();
     const q = body.q.trim();
     const searchCol = body.searchCol.trim();
+    await this.access.assertCanSearch(url, req.user);
     try {
       const rows = await this.excelService.searchRows(url, q, searchCol);
       // Audit trail (fix I4): permiso mas laxo que /headers, mas razon

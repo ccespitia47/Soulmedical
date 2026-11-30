@@ -85,8 +85,9 @@ export class AuthController {
 
   /**
    * Auto-edición del propio perfil. Cualquier usuario logueado puede
-   * actualizar su nombre, email, número de documento y (opcionalmente)
-   * su contraseña. NUNCA su rol ni sus permisos ni su 2FA — esos son
+   * actualizar su nombre, número de documento y (opcionalmente) su
+   * contraseña. El email solo lo cambia un admin (403 para el resto).
+   * NUNCA su rol ni sus permisos ni su 2FA — esos son
    * privilegios de admin (ver users.controller: PATCH /users/:id,
    * PATCH /users/:id/permissions, POST /users/:id/reset-2fa).
    *

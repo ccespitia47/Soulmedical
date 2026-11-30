@@ -1,5 +1,6 @@
 import {
   Injectable,
+  ForbiddenException,
   UnauthorizedException,
   BadRequestException,
   InternalServerErrorException,
@@ -335,7 +336,21 @@ export class AuthService {
       documentNumber?: string;
     } = {};
     if (changes.name !== undefined) safe.name = changes.name;
-    if (changes.email !== undefined) safe.email = changes.email;
+    if (changes.email !== undefined) {
+      // Solo un admin cambia el correo: las tareas (my-tasks) y los envíos
+      // se asocian por correo, así que cambiarlo uno mismo permitía tomar las
+      // tareas de otra persona. Mandar el mismo correo (otras mayúsculas) sí pasa.
+      const current = await this.usersService.findById(userId);
+      if (!current) throw new UnauthorizedException('Usuario no encontrado');
+      const changed =
+        changes.email.trim().toLowerCase() !== (current.email ?? '').trim().toLowerCase();
+      if (changed && current.role !== UserRole.ADMIN) {
+        throw new ForbiddenException(
+          'Solo un administrador puede cambiar el correo. Pídeselo a un administrador.',
+        );
+      }
+      safe.email = changes.email;
+    }
     if (changes.password !== undefined && changes.password.length > 0) {
       safe.password = changes.password;
     }

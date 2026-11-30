@@ -27,10 +27,13 @@ export default function EditMyProfileModal({ onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
+  // El correo solo lo cambia un admin (el backend responde 403 al resto).
+  const canEditEmail = currentUser?.role === "admin";
+
   const trimmedName = name.trim();
   const trimmedEmail = email.trim();
   const nameOk = trimmedName.length >= 2;
-  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail);
+  const emailOk = !canEditEmail || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail);
   const passwordChanging = password.length > 0;
   const passwordOk = !passwordChanging || (password.length >= 8 && password === passwordConfirm);
 
@@ -47,7 +50,7 @@ export default function EditMyProfileModal({ onClose }: Props) {
       documentNumber?: string;
     } = {};
     if (trimmedName !== currentUser.name) body.name = trimmedName;
-    if (trimmedEmail !== currentUser.email) body.email = trimmedEmail;
+    if (canEditEmail && trimmedEmail !== currentUser.email) body.email = trimmedEmail;
     if (documentNumber.trim().length > 0) body.documentNumber = documentNumber.trim();
     if (passwordChanging) body.password = password;
 
@@ -114,12 +117,17 @@ export default function EditMyProfileModal({ onClose }: Props) {
             />
           </Field>
 
-          <Field label="Correo electrónico" error={!emailOk && email.length > 0 ? "Formato inválido" : null}>
+          <Field
+            label="Correo electrónico"
+            hint={canEditEmail ? undefined : "Para cambiar tu correo, pídeselo a un administrador."}
+            error={!emailOk && email.length > 0 ? "Formato inválido" : null}
+          >
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border-[1.5px] border-slate-200 px-3 py-2 text-[13px] outline-none focus:border-[#00c2a8] focus:ring-2 focus:ring-[#00c2a8]/15"
+              readOnly={!canEditEmail}
+              className="w-full rounded-lg border-[1.5px] border-slate-200 px-3 py-2 text-[13px] outline-none read-only:bg-slate-50 read-only:text-slate-500 focus:border-[#00c2a8] focus:ring-2 focus:ring-[#00c2a8]/15"
             />
           </Field>
 
