@@ -7,7 +7,9 @@ import { RequirePermission } from '../auth/permissions.decorator';
 import { Permission } from '../auth/permissions';
 import { AdminAuditService } from '../admin-audit/admin-audit.service';
 import { AdminActionTargetType, AdminActionType } from '../admin-audit/admin-action.entity';
+import { Throttle } from '@nestjs/throttler';
 import { ConsentsService } from './consents.service';
+import { ConsentNotifyService } from './consent-notify.service';
 import { CreateConsentDto } from './dto/create-consent.dto';
 import { UpdateConsentDto } from './dto/update-consent.dto';
 
@@ -20,6 +22,7 @@ export class ConsentsController {
   constructor(
     private readonly service: ConsentsService,
     private readonly audit: AdminAuditService,
+    private readonly notifier: ConsentNotifyService,
   ) {}
 
   @Post()
@@ -114,5 +117,16 @@ export class ConsentsController {
   @Get(':id/pdf')
   pdf(@Param('id') id: string) {
     return this.service.pdfPayload(id);
+  }
+
+  /** Correo de consentimiento firmado (clínica + paciente) con el PDF. */
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post(':id/notify')
+  notify(
+    @Param('id') id: string,
+    @Body() body: { attachment?: unknown },
+    @Request() req: AuthRequest,
+  ) {
+    return this.notifier.notify(id, body?.attachment, Number(req.user?.id));
   }
 }

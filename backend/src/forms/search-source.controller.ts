@@ -10,6 +10,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/permissions.guard';
 import { RequirePermission } from '../auth/permissions.decorator';
 import { Permission } from '../auth/permissions';
+import { parseCsv, parseSheetsUrl } from '../utils/google-sheets';
 
 /**
  * Proxy backend para leer headers de fuentes externas (Google Sheets).
@@ -101,57 +102,4 @@ export class SearchSourceController {
       `No se pudo leer el Sheet. Verifica que el acceso general sea 'Cualquiera con el enlace' (Lector). Intentos: ${attempts.join('; ')}`,
     );
   }
-}
-
-function parseSheetsUrl(
-  url: string,
-): { id: string; gid: string | null; published: boolean } | null {
-  const publishedMatch = url.match(/\/spreadsheets\/d\/e\/([a-zA-Z0-9-_]+)/);
-  if (publishedMatch) {
-    const gidMatch = url.match(/[?#&]gid=(\d+)/);
-    return {
-      id: publishedMatch[1],
-      gid: gidMatch?.[1] ?? null,
-      published: true,
-    };
-  }
-  const idMatch = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-  if (!idMatch) return null;
-  const gidMatch = url.match(/[?#&]gid=(\d+)/);
-  return { id: idMatch[1], gid: gidMatch?.[1] ?? null, published: false };
-}
-
-function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = '';
-  let inQuotes = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (inQuotes) {
-      if (c === '"' && text[i + 1] === '"') {
-        field += '"';
-        i++;
-      } else if (c === '"') inQuotes = false;
-      else field += c;
-    } else {
-      if (c === '"') inQuotes = true;
-      else if (c === ',') {
-        row.push(field);
-        field = '';
-      } else if (c === '\n') {
-        row.push(field);
-        rows.push(row);
-        row = [];
-        field = '';
-      } else if (c === '\r') {
-        /* skip */
-      } else field += c;
-    }
-  }
-  if (field.length > 0 || row.length > 0) {
-    row.push(field);
-    rows.push(row);
-  }
-  return rows;
 }

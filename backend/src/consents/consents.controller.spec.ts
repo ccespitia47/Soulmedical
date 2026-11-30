@@ -8,7 +8,7 @@ describe('ConsentsController', () => {
     update: jest.fn(), lookupPaciente: jest.fn(), anular: jest.fn(), verificar: jest.fn(), pdfPayload: jest.fn(),
   };
   const audit: any = { log: jest.fn().mockResolvedValue(undefined) };
-  const ctrl = new ConsentsController(service, audit);
+  const ctrl = new ConsentsController(service, audit, {} as never);
 
   beforeEach(() => jest.clearAllMocks());
 

@@ -5,11 +5,11 @@ vi.mock("../../../services/api", () => ({
   createConsentApi: vi.fn(),
 }));
 vi.mock("../../../utils/pdfExporter", () => ({ htmlToPdfBase64: vi.fn().mockResolvedValue("BASE64") }));
-vi.mock("../../../services/emailService", () => ({ sendFormEmail: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("../../../services/emailService", () => ({ notifyConsent: vi.fn().mockResolvedValue(undefined) }));
 
 import { useConsentSubmission } from "./useConsentSubmission";
 import { createConsentApi } from "../../../services/api";
-import { sendFormEmail } from "../../../services/emailService";
+import { notifyConsent } from "../../../services/emailService";
 import type { ConsentDefinition, ConsentState } from "./consentDefinition";
 
 const def: ConsentDefinition = {
@@ -25,7 +25,7 @@ describe("useConsentSubmission", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("persiste vía createConsentApi con el payload del estado", async () => {
-    (createConsentApi as any).mockResolvedValue({ data: { id: "r1" }, error: null });
+    vi.mocked(createConsentApi).mockResolvedValue({ data: { id: "r1" }, error: null } as never);
     const { result } = renderHook(() => useConsentSubmission(def));
     await act(async () => { await result.current.submitConsent(state); });
     expect(createConsentApi).toHaveBeenCalledWith(expect.objectContaining({ tipo: "vih", nombres: "Juan", numDoc: "1", firmaPaciente: "data:image/png;base64,AA" }));
@@ -33,24 +33,25 @@ describe("useConsentSubmission", () => {
   });
 
   it("si createConsentApi devuelve error, expone submitError y NO envía correo", async () => {
-    (createConsentApi as any).mockResolvedValue({ data: null, error: "numDoc duplicado" });
+    vi.mocked(createConsentApi).mockResolvedValue({ data: null, error: "numDoc duplicado" } as never);
     const { result } = renderHook(() => useConsentSubmission(def));
     await act(async () => { await result.current.submitConsent(state); });
     expect(result.current.submitError).toBe("numDoc duplicado");
     expect(result.current.emailError).toBeNull();
     expect(result.current.done).toBe(false);
-    expect(sendFormEmail).not.toHaveBeenCalled();
+    expect(notifyConsent).not.toHaveBeenCalled();
   });
 
-  it("si el POST tiene éxito, genera el PDF y envía el correo con firmaPaciente excluida de formData", async () => {
-    (createConsentApi as any).mockResolvedValue({ data: { id: "r1" }, error: null });
+  it("si el POST tiene éxito, genera el PDF y pide al servidor el correo del registro creado", async () => {
+    vi.mocked(createConsentApi).mockResolvedValue({ data: { id: "r1" }, error: null } as never);
     const { result } = renderHook(() => useConsentSubmission(def));
     await act(async () => { await result.current.submitConsent(state); });
-    expect(sendFormEmail).toHaveBeenCalledTimes(1);
-    const call = (sendFormEmail as any).mock.calls[0][0];
-    expect(call.formData.firma_paciente).toBeUndefined();
-    expect(call.formData.pacienteNombre).toBe("Juan");
-    expect(call.attachments[0].contentBytes).toBe("BASE64");
+    expect(notifyConsent).toHaveBeenCalledTimes(1);
+    expect(notifyConsent).toHaveBeenCalledWith("r1", {
+      name: "consentimiento-vih.pdf",
+      contentType: "application/pdf",
+      contentBytes: "BASE64",
+    });
     expect(result.current.emailStatus).toBe("sent");
   });
 });

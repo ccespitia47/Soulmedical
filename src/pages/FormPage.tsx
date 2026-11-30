@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useSubmissionsStore } from "../store/useSubmissionsStore";
 import { useFolderStore } from "../store/useFolderStore";
-import { useUsersStore } from "../store/useUsersStore";
 import { useAuthStore } from "../store/useAuthStore";
-import { sendFormEmail, type EmailAttachment } from "../services/emailService";
-import { resolveLookupRecipients } from "../utils/resolveLookupRecipients";
+import { notifyFormSubmission, type EmailAttachment } from "../services/emailService";
 import { evaluateRules, extractRowsFromValues } from "../utils/formRules";
 import { htmlToPdfBase64 } from "../utils/pdfExporter";
 import { fetchRenderedPdfFile } from "../services/pdfPreview";
@@ -41,13 +39,8 @@ export default function FormPage({
 }: FormPageProps) {
   const { addSubmission } = useSubmissionsStore();
   const { folders } = useFolderStore();
-  const { users, loadUsers, loaded: usersLoaded } = useUsersStore();
   const { currentUser } = useAuthStore();
   const formRef = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    if (!usersLoaded) loadUsers();
-  }, [usersLoaded, loadUsers]);
 
   const [showSuccess, setShowSuccess] = useState(false);
   const [missingFields, setMissingFields] = useState<string[]>([]);
@@ -420,19 +413,15 @@ export default function FormPage({
             }
           }
 
-          // Resolver destinatarios tipo "lookup" (contra Google Sheets externo).
-          // Se calcula por template porque cada uno tiene sus propios
-          // widget-ids de match / columnas de email.
-          const resolvedRecipients = await resolveLookupRecipients(template, data);
-
+          // El servidor arma asunto, cuerpo y destinatarios (incluidos los
+          // "lookup" de Google Sheets) desde la plantilla guardada.
           try {
-            await sendFormEmail({
-              template,
+            await notifyFormSubmission({
+              formId,
+              // mapForm asigna ids (`tpl-N` / `legacy-0`) igual que el servidor.
+              templateId: template.id ?? "legacy-0",
               formData: buildEmailFormData(widgets, data, hiddenWidgetIds),
-              users,
-              currentUser: currentUser ?? undefined,
               attachments,
-              resolvedRecipients,
             });
           } catch (err) {
             console.error(

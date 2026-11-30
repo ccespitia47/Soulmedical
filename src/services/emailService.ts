@@ -1,9 +1,7 @@
-import type { EmailTemplate } from "../types/email-template.types";
-import type { AppUser } from "../store/useUsersStore";
-import type { AuthUser } from "../types/auth.types";
-
-// Email vive en el backend NestJS (módulo EmailModule).
-const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
+// Los correos los arma el backend (bloque 2c): el navegador ya no decide
+// asunto, HTML ni destinatarios. Solo indica qué notificación disparar, manda
+// los valores llenados y los PDF que genera aquí.
+const API_URL = `${import.meta.env.VITE_API_URL ?? "http://localhost:3001"}/api`;
 
 export type EmailAttachment = {
   name: string;
@@ -11,76 +9,40 @@ export type EmailAttachment = {
   contentBytes: string;
 };
 
-export type EmailUserRecipient = Pick<
-  AppUser,
-  "id" | "email" | "name" | "role" | "avatar"
->;
+type SendResult = { success: boolean; message: string; recipients?: number };
 
-export type SendEmailPayload = {
-  template: EmailTemplate;
-  formData: Record<string, string>;
-  users: EmailUserRecipient[];
-  currentUser?: AuthUser;
-  /** PDFs ya generados en el cliente, listos para reenviar a Graph. */
-  attachments?: EmailAttachment[];
-  /** Mapa recipient.id → email (ya resuelto en el navegador para
-   * destinatarios tipo 'lookup' que apuntan a un Google Sheet aparte). */
-  resolvedRecipients?: Record<string, string>;
-};
-
-function replacePlaceholders(text: string, data: Record<string, string>): string {
-  return text.replace(/\$\{([^}]+)\}/g, (_, key) => data[key] ?? "");
-}
-
-export async function sendFormEmail({
-  template,
-  formData,
-  users,
-  currentUser,
-  attachments = [],
-  resolvedRecipients = {},
-}: SendEmailPayload): Promise<{ success: boolean; message: string; recipients?: number }> {
-  if (!template.enabled) {
-    return { success: false, message: "Email no habilitado para este formulario" };
-  }
-
-  const subject = replacePlaceholders(template.subject, formData);
-  const emailBody = replacePlaceholders(template.emailBody, formData);
-
-  const payload = {
-    subject,
-    emailBody,
-    senderName: template.senderName ?? "",
-    replyTo: template.replyTo ?? "",
-    toRecipients: template.toRecipients ?? [],
-    ccRecipients: template.ccRecipients ?? [],
-    bccRecipients: template.bccRecipients ?? [],
-    users,
-    currentUserEmail: currentUser?.email ?? null,
-    formData,
-    attachments,
-    resolvedRecipients,
-  };
-
-  // El endpoint /api/email/send requiere JWT (hardening de seguridad):
-  // solo usuarios autenticados pueden disparar envíos de correo arbitrarios.
+async function postJson(path: string, body: unknown): Promise<SendResult> {
   const token = localStorage.getItem("token");
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-
-  const res = await fetch(`${API_URL}/api/email/send`, {
+  const res = await fetch(`${API_URL}${path}`, {
     method: "POST",
-    headers,
-    body: JSON.stringify(payload),
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
   });
-
-  const data = await res.json();
-
+  const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.error || data.message || "Error al enviar el email");
   }
+  return data as SendResult;
+}
 
-  return data;
+/** Notificación `templateId` del formulario (plantilla guardada en el servidor). */
+export function notifyFormSubmission(args: {
+  formId: string;
+  templateId: string;
+  formData: Record<string, string>;
+  attachments?: EmailAttachment[];
+}): Promise<SendResult> {
+  const { formId, ...body } = args;
+  return postJson(`/forms/${encodeURIComponent(formId)}/notify`, {
+    ...body,
+    attachments: body.attachments ?? [],
+  });
+}
+
+/** Correo de consentimiento firmado (clínica + paciente) con su PDF. */
+export function notifyConsent(consentId: string, attachment: EmailAttachment): Promise<SendResult> {
+  return postJson(`/consents/${encodeURIComponent(consentId)}/notify`, { attachment });
 }

@@ -17,6 +17,8 @@ import { ExcelPreviewController } from './excel-preview.controller';
 import { PdfFillService } from './pdf-fill.service';
 import { PdfFillController } from './pdf-fill.controller';
 import { SearchSourceController } from './search-source.controller';
+import { FormNotifyController } from './form-notify.controller';
+import { FormNotifyService } from './form-notify.service';
 import { EmailModule } from '../email/email.module';
 import { FilesModule } from '../files/files.module';
 import { UsersModule } from '../users/users.module';
@@ -65,9 +67,10 @@ import { AdminAuditModule } from '../admin-audit/admin-audit.module';
     // públicos verificados por email — son JWTs aparte del de sesión.
     JwtModule.register({ secret: JWT_SECRET }),
   ],
-  controllers: [FormsController, FormAssetsController, ExcelPreviewController, PdfFillController, SearchSourceController],
+  controllers: [FormsController, FormAssetsController, ExcelPreviewController, PdfFillController, SearchSourceController, FormNotifyController],
   providers: [
     FormsService,
+    FormNotifyService,
     AssignmentsTreeService,
     FormAssetsService,
     ExcelPreviewService,

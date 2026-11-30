@@ -39,22 +39,10 @@ import type {
 export const TASK_SECRET_FIELDS =
   '-steps.token -steps.respondents.token -shareLink.token';
 
-/**
- * Plantillas de correo de la tarea, tomadas del formulario con la misma forma
- * que armaba el frontend (useFolderStore.mapForm): ids sintéticos para las que
- * no tienen, y el singular legacy envuelto en array si el array está vacío.
- */
-export function snapshotEmailTemplates(form: {
-  emailTemplate?: Record<string, unknown> | null;
-  emailTemplates?: Record<string, unknown>[] | null;
-}): Record<string, unknown>[] {
-  const list = form.emailTemplates ?? [];
-  if (list.length > 0) {
-    return list.map((t, i) => ({ ...t, id: t.id ?? `tpl-${i}` }));
-  }
-  const single = form.emailTemplate;
-  return single ? [{ ...single, id: single.id ?? 'legacy-0' }] : [];
-}
+// Plantillas de correo de la tarea: misma forma que las del formulario.
+import { snapshotEmailTemplates } from '../email/email-templates';
+import { escapeHtml } from '../email/template-render';
+export { snapshotEmailTemplates };
 
 export type TaskShareResponse = {
   formName: string;
@@ -1669,7 +1657,9 @@ export class TasksService {
           template.subject || `✅ Completada: ${task.title}`,
           placeholders,
         );
-        const body = this.renderPlaceholders(template.emailBody || '', placeholders);
+        // Cuerpo HTML: los valores se escapan (los escriben los destinatarios,
+        // incluso anónimos por enlace compartido) para que no inyecten HTML.
+        const body = this.renderPlaceholders(template.emailBody || '', placeholders, true);
 
         const ownAttachments = template.id
           ? attachments.filter((a) => a.templateId === template.id)
@@ -1848,9 +1838,11 @@ export class TasksService {
   private renderPlaceholders(
     template: string,
     data: Record<string, string>,
+    html = false,
   ): string {
     return template.replace(/\$\{([^}]+)\}/g, (_, key: string) => {
-      return data[key] ?? '';
+      const value = data[key] ?? '';
+      return html ? escapeHtml(value) : value;
     });
   }
 }
