@@ -177,7 +177,7 @@ describe('Sesiones y 2FA (HTTP)', () => {
     const res = await fetch(`${base}/auth/profile`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ password: 'otra-clave-nueva' }),
+      body: JSON.stringify({ password: 'otra-clave-nueva', currentPassword: PASSWORD }),
     });
     const body = await res.json();
     expect(res.status).toBe(200);

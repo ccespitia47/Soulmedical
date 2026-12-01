@@ -105,6 +105,7 @@ export class AuthController {
       name?: string;
       email?: string;
       password?: string;
+      currentPassword?: string;
       documentNumber?: string;
     },
   ) {
@@ -112,6 +113,7 @@ export class AuthController {
       name: body.name,
       email: body.email,
       password: body.password,
+      currentPassword: body.currentPassword,
       documentNumber: body.documentNumber,
     });
   }

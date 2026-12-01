@@ -228,6 +228,8 @@ export function updateMyProfileApi(body: {
   name?: string;
   email?: string;
   password?: string;
+  /** Obligatoria cuando se envía `password`. */
+  currentPassword?: string;
   documentNumber?: string;
 }) {
   // Si se cambió la contraseña el backend cierra las demás sesiones y devuelve

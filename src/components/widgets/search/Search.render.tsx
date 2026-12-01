@@ -72,7 +72,12 @@ export default function SearchRender({ widget, onValue }: WidgetRenderProps) {
   // (ej. "ciudadDepartamento.email2" → row["email2"]).
   const [selectedRow, setSelectedRow] = useState<Row | null>(null);
 
-  const minChars = config.minChars ?? 2;
+  // En el enlace público los envíos de otro formulario solo se buscan con
+  // texto (mínimo 3, igual que exige el servidor); no se listan al abrir.
+  const publicSubmissions = !!share && config.sourceType === "form_submissions";
+  const minChars = publicSubmissions
+    ? Math.max(config.minChars ?? 2, 3)
+    : config.minChars ?? 2;
   const columns = config.displayColumns ?? [];
 
   // Adapter que el modal invoca en cada tecla (con su propio debounce).
@@ -171,6 +176,7 @@ export default function SearchRender({ widget, onValue }: WidgetRenderProps) {
           fallbackKey={config.displayField ?? undefined}
           initialQuery=""
           minChars={minChars}
+          emptyPreview={!publicSubmissions}
           onSearch={runSearch}
           onSelect={handleSelect}
           onClose={() => setShowModal(false)}

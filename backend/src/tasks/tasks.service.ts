@@ -42,6 +42,12 @@ export const TASK_SECRET_FIELDS =
 // Plantillas de correo de la tarea: misma forma que las del formulario.
 import { snapshotEmailTemplates } from '../email/email-templates';
 import { escapeHtml } from '../email/template-render';
+import {
+  SHARE_SEARCH_LIMIT,
+  SHARE_SEARCH_MIN_CHARS,
+  pickShareSearchFields,
+  shareSearchAllowedKeys,
+} from './share-search';
 export { snapshotEmailTemplates };
 
 export type TaskShareResponse = {
@@ -1181,7 +1187,8 @@ export class TasksService {
     await this.assertShareFormOpen(task.formId);
 
     const query = (q ?? '').trim();
-    if (!widgetId) return { results: [] };
+    // Sin texto (o muy corto) no hay lista: el enlace es público.
+    if (!widgetId || query.length < SHARE_SEARCH_MIN_CHARS) return { results: [] };
 
     const widgets = (task.widgets ?? []) as Array<{
       id?: string;
@@ -1214,12 +1221,19 @@ export class TasksService {
     const fields = Array.isArray(config.searchableFields)
       ? config.searchableFields
       : [];
-    return this.submissionsService.searchSubmissions(
+    const { results } = await this.submissionsService.searchSubmissions(
       config.sourceFormId,
       query,
       fields,
-      query ? 20 : 50,
+      SHARE_SEARCH_LIMIT,
     );
+    // Solo las columnas que usa el widget, nunca el envío completo.
+    const allowed = shareSearchAllowedKeys(
+      widgetId,
+      config,
+      (task.emailTemplates ?? []) as unknown[],
+    );
+    return { results: pickShareSearchFields(results, allowed) };
   }
 
   async submitFromShare(

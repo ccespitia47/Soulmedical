@@ -23,6 +23,7 @@ export default function EditMyProfileModal({ onClose }: Props) {
   const [documentNumber, setDocumentNumber] = useState<string>("");
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -35,7 +36,9 @@ export default function EditMyProfileModal({ onClose }: Props) {
   const nameOk = trimmedName.length >= 2;
   const emailOk = !canEditEmail || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail);
   const passwordChanging = password.length > 0;
-  const passwordOk = !passwordChanging || (password.length >= 8 && password === passwordConfirm);
+  const passwordOk =
+    !passwordChanging ||
+    (password.length >= 8 && password === passwordConfirm && currentPassword.length > 0);
 
   const canSave = nameOk && emailOk && passwordOk && !saving;
 
@@ -47,12 +50,16 @@ export default function EditMyProfileModal({ onClose }: Props) {
       name?: string;
       email?: string;
       password?: string;
+      currentPassword?: string;
       documentNumber?: string;
     } = {};
     if (trimmedName !== currentUser.name) body.name = trimmedName;
     if (canEditEmail && trimmedEmail !== currentUser.email) body.email = trimmedEmail;
     if (documentNumber.trim().length > 0) body.documentNumber = documentNumber.trim();
-    if (passwordChanging) body.password = password;
+    if (passwordChanging) {
+      body.password = password;
+      body.currentPassword = currentPassword;
+    }
 
     if (Object.keys(body).length === 0) {
       setSaving(false);
@@ -166,6 +173,16 @@ export default function EditMyProfileModal({ onClose }: Props) {
               placeholder="Confirmar contraseña"
               autoComplete="new-password"
               disabled={!passwordChanging}
+              className="mb-2 w-full rounded-lg border-[1.5px] border-slate-200 bg-white px-3 py-2 text-[13px] outline-none focus:border-[#00c2a8] focus:ring-2 focus:ring-[#00c2a8]/15 disabled:opacity-50"
+            />
+            <input
+              type="password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="Contraseña actual"
+              autoComplete="current-password"
+              aria-label="Contraseña actual"
+              disabled={!passwordChanging}
               className="w-full rounded-lg border-[1.5px] border-slate-200 bg-white px-3 py-2 text-[13px] outline-none focus:border-[#00c2a8] focus:ring-2 focus:ring-[#00c2a8]/15 disabled:opacity-50"
             />
             {passwordChanging && password.length < 8 && (
@@ -173,6 +190,9 @@ export default function EditMyProfileModal({ onClose }: Props) {
             )}
             {passwordChanging && password.length >= 8 && password !== passwordConfirm && (
               <p className="mt-1 text-[11px] text-red-600">Las contraseñas no coinciden</p>
+            )}
+            {passwordChanging && password.length >= 8 && password === passwordConfirm && !currentPassword && (
+              <p className="mt-1 text-[11px] text-slate-500">Escribe tu contraseña actual para confirmar el cambio.</p>
             )}
           </div>
         </div>

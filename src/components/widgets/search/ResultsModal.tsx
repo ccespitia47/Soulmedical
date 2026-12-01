@@ -9,6 +9,8 @@ type Props = {
   fallbackKey?: string;
   initialQuery?: string;
   minChars: number;
+  /** false: sin texto no se busca (enlace público: no se listan envíos). */
+  emptyPreview?: boolean;
   onSearch: (q: string) => Promise<Row[]>;
   onSelect: (row: Row) => void;
   onClose: () => void;
@@ -27,6 +29,7 @@ export default function ResultsModal({
   fallbackKey,
   initialQuery = "",
   minChars,
+  emptyPreview = true,
   onSearch,
   onSelect,
   onClose,
@@ -52,6 +55,10 @@ export default function ResultsModal({
       // - q === ""             → preview inicial (source devuelve primeros N)
       // - q y q.length < minChars → mantener lo anterior visible (no re-buscar)
       // - q.length >= minChars → búsqueda real
+      if (q === "" && !emptyPreview) {
+        setResults([]);
+        return;
+      }
       if (q !== "" && q.length < minChars) {
         // No cambia results — deja lo que había (preview o última búsqueda).
         return;
@@ -62,7 +69,7 @@ export default function ResultsModal({
       finally { setLoading(false); }
     }, 300);
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
-  }, [query, minChars, onSearch]);
+  }, [query, minChars, emptyPreview, onSearch]);
 
   // Cerrar con ESC
   useEffect(() => {
@@ -105,7 +112,9 @@ export default function ResultsModal({
 
   const q = query.trim();
   const hintText =
-    q === ""
+    q === "" && !emptyPreview
+      ? `Escribe al menos ${minChars} caracteres para buscar`
+      : q === ""
       ? `Mostrando primeros ${PREVIEW_LIMIT} — escribe para filtrar`
       : q.length < minChars
       ? `Escribe al menos ${minChars} caracter${minChars === 1 ? "" : "es"} para buscar`

@@ -326,6 +326,8 @@ export class AuthService {
       name?: string;
       email?: string;
       password?: string;
+      /** Obligatoria para cambiar la contraseña. */
+      currentPassword?: string;
       documentNumber?: string;
     },
   ) {
@@ -352,6 +354,16 @@ export class AuthService {
       safe.email = changes.email;
     }
     if (changes.password !== undefined && changes.password.length > 0) {
+      // Pedir la actual evita que alguien con la sesión abierta (equipo sin
+      // bloquear) cambie la contraseña y deje fuera al dueño de la cuenta.
+      const current = await this.usersService.findById(userId);
+      if (!current) throw new UnauthorizedException('Usuario no encontrado');
+      const ok =
+        !!changes.currentPassword &&
+        (await bcrypt.compare(changes.currentPassword, current.password));
+      if (!ok) {
+        throw new BadRequestException('La contraseña actual no es correcta.');
+      }
       safe.password = changes.password;
     }
     if (changes.documentNumber !== undefined) safe.documentNumber = changes.documentNumber;
