@@ -9,6 +9,7 @@ import { RecordsService } from './records.service';
 import { PdfRendererService } from './pdf-renderer.service';
 import { BulkPdfService } from './bulk-pdf.service';
 import { PlanningService } from './planning.service';
+import { ActivityReportService } from './activity-report.service';
 import { FormsModule } from '../forms/forms.module';
 import { ApiKeysModule } from '../api-keys/api-keys.module';
 import { ApiKeyGuard } from '../auth/api-key.guard';
@@ -43,11 +44,12 @@ import { ReportsModule } from '../reports/reports.module';
     PdfRendererService,
     BulkPdfService,
     PlanningService,
+    ActivityReportService,
     ApiKeyGuard,
     PermissionsGuard,
   ],
   // BulkPdfService se exporta además de SubmissionsService: TasksController
   // (módulo distinto) lo inyecta para el endpoint POST /tasks/:id/bulk-pdf.
-  exports: [SubmissionsService, BulkPdfService],
+  exports: [SubmissionsService, BulkPdfService, ActivityReportService],
 })
 export class SubmissionsModule {}

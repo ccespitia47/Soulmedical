@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 export type Theme = "dark" | "midnight" | "light";
 export type Density = "compact" | "regular" | "comfy";
@@ -95,9 +95,32 @@ function temaGuardado(): Theme {
   return "light";
 }
 
+/** Clave de `localStorage` donde vive la densidad elegida. */
+export const DENSITY_STORAGE_KEY = "soulforms-density";
+
+function densidadGuardada(): Density {
+  try {
+    const guardada = localStorage.getItem(DENSITY_STORAGE_KEY);
+    if (guardada && guardada in DENSITY) return guardada as Density;
+  } catch {
+    /* sin almacenamiento */
+  }
+  return "regular";
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(temaGuardado);
-  const [density, setDensity] = useState<Density>("regular");
+  const [density, setDensityState] = useState<Density>(densidadGuardada);
+
+  // La densidad también se recuerda, igual que el tema.
+  const setDensity = (d: Density) => {
+    setDensityState(d);
+    try {
+      localStorage.setItem(DENSITY_STORAGE_KEY, d);
+    } catch {
+      /* sin almacenamiento: vale solo para esta sesión */
+    }
+  };
 
   // El tema se recuerda entre sesiones: sin esto el conmutador se olvidaría
   // en cada recarga y se leería como que está roto.
@@ -109,6 +132,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       /* sin almacenamiento: el tema vale solo para esta sesión */
     }
   };
+
+  // El tema también va en <html>: así los modales y menús que se montan en
+  // portal (fuera de este div) y el fondo del documento siguen el tema.
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
 
   return (
     <ThemeContext.Provider

@@ -9,6 +9,7 @@ import {
 } from '../../services/api';
 import type { WidgetInstance } from '../../types/widget.types';
 import ExcelFieldSelector from './ExcelFieldSelector';
+import { reportFieldOptions } from './reportFields';
 import Icon from '../common/Icon';
 import SelectMenu, { type SelectOption } from '../common/SelectMenu';
 
@@ -96,7 +97,8 @@ export default function TaskDownloadsPanel({ formId, formName, widgets }: Props)
   // Los widgets vienen del formulario (prop), no de la tarea: preseleccionar
   // todos los campos con label cada vez que se elige una tarea distinta.
   const allFieldIds = useMemo(
-    () => widgets.filter((w) => !!w.label?.trim()).map((w) => w.id),
+    // Incluye los campos internos de los subformularios (`subformId::fieldId`).
+    () => reportFieldOptions(widgets).map((f) => f.id),
     [widgets],
   );
   useEffect(() => {

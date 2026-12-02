@@ -14,6 +14,7 @@ import { PermissionsGuard } from '../auth/permissions.guard';
 import { RequirePermission } from '../auth/permissions.decorator';
 import { Permission } from '../auth/permissions';
 import { ReportsService } from './reports.service';
+import { parseSubmissionFilters } from './submission-filters';
 
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller('forms')
@@ -35,7 +36,7 @@ export class ReportsController {
   @Post(':formId/submissions/export-email')
   async requestReportByEmail(
     @Param('formId') formId: string,
-    @Body() body: { fieldIds: string[] },
+    @Body() body: { fieldIds: string[]; from?: string; to?: string; q?: string },
     @Req() req: { user: { id: number } },
   ) {
     try {
@@ -43,6 +44,8 @@ export class ReportsController {
         Number(req.user.id),
         formId,
         Array.isArray(body?.fieldIds) ? body.fieldIds : [],
+        // Filtros de la tabla: el Excel trae los registros que se ven.
+        parseSubmissionFilters(body),
       );
     } catch (err) {
       // Re-lanzamos errores HTTP conocidos (403 sin documento, 404 form

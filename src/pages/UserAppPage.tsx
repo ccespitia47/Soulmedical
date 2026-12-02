@@ -8,9 +8,13 @@ import { useUrlParam } from "../hooks/useUrlParam";
 import MyTasksList from "../components/userapp/MyTasksList";
 import MySubmissionsList from "../components/userapp/MySubmissionsList";
 import MyDraftsList from "../components/userapp/MyDraftsList";
+import ProjectSwitcher from "../components/userapp/ProjectSwitcher";
+import { useGlobalFormSearch } from "../hooks/useGlobalFormSearch";
 import MyTwoFactorButton from "../components/auth/MyTwoFactorButton";
 import MyNotificationsButton from "../components/pwa/MyNotificationsButton";
 import InstallAppButton from "../components/pwa/InstallAppButton";
+import AppearanceButton from "../components/userapp/AppearanceButton";
+import { useTheme } from "../context/ThemeContext";
 
 // Mismo estilo que "Mi doble factor" en el sidebar oscuro de la vista App.
 const SIDEBAR_BTN =
@@ -38,12 +42,18 @@ export default function UserAppPage({ user, onFillForm, onLogout, onSwitchToAdmi
   const { projects, loadProjects } = useProjectStore();
 
   const { currentUser } = useAuthStore();
+  // Densidad elegida en Apariencia: alto de las filas de carpetas y formularios.
+  const { density } = useTheme();
+  const rowPad = {
+    compact: ["10px 14px", "8px 14px"],
+    regular: ["14px 18px", "12px 18px"],
+    comfy: ["18px 22px", "16px 22px"],
+  }[density];
   // Sección y proyecto viven en la URL: al recargar se vuelve a la misma vista.
   const [section, setSection] = useUrlParam<AppSection>("section", "forms", APP_SECTIONS);
   const [pendingCount, setPendingCount] = useState(0);
   const [draftsCount, setDraftsCount] = useState(0);
   const [sentCount, setSentCount] = useState(0);
-  const [search, setSearch] = useState("");
   const [projectParam, setProjectParam] = useUrlParam<string>("project", "");
   // Si el proyecto de la URL ya no está disponible, se usa el primero.
   const selectedProjectId =
@@ -106,14 +116,12 @@ export default function UserAppPage({ user, onFillForm, onLogout, onSwitchToAdmi
 
   const visibleFolders = getVisibleFolders();
 
-  const filteredFolders = visibleFolders
-    .map((folder) => ({
-      ...folder,
-      forms: folder.forms.filter((form) =>
-        search.trim() === "" || form.name.toLowerCase().includes(search.toLowerCase())
-      ),
-    }))
-    .filter((folder) => folder.forms.length > 0 || search.trim() === "");
+  // Con texto, el buscador recorre todos los proyectos (no solo el elegido).
+  const { search, setSearch, searching, filteredFolders } = useGlobalFormSearch(
+    projects,
+    selectedProjectId,
+  );
+  const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? "";
 
   const toggleFolder = (folderId: string) => {
     setExpandedFolders((prev) => {
@@ -140,7 +148,7 @@ export default function UserAppPage({ user, onFillForm, onLogout, onSwitchToAdmi
 
       {/* ── Sidebar oscuro estilo MoreApp ── */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-[212px] flex-shrink-0 flex-col bg-[#1e293b] transition-transform duration-300 ease-out lg:translate-x-0 ${
+        className={`user-sidebar fixed inset-y-0 left-0 z-50 flex w-[212px] flex-shrink-0 flex-col bg-[#1e293b] transition-transform duration-300 ease-out lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -211,6 +219,7 @@ export default function UserAppPage({ user, onFillForm, onLogout, onSwitchToAdmi
               </div>
             </div>
           </div>
+          <AppearanceButton className={SIDEBAR_BTN} />
           <MyTwoFactorButton className={SIDEBAR_BTN} />
           <MyNotificationsButton className={SIDEBAR_BTN} />
           <InstallAppButton className={SIDEBAR_BTN} />
@@ -228,7 +237,7 @@ export default function UserAppPage({ user, onFillForm, onLogout, onSwitchToAdmi
       <main className="flex flex-1 flex-col lg:ml-[212px]">
 
         {/* Header */}
-        <header className="flex h-14 flex-shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 sm:px-6">
+        <header className="relative flex h-14 flex-shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <button
               onClick={() => setSidebarOpen(true)}
@@ -249,7 +258,7 @@ export default function UserAppPage({ user, onFillForm, onLogout, onSwitchToAdmi
             </h1>
             {section === "forms" && selectedProject && (
               <p className="m-0 text-xs text-slate-400">
-                {selectedProject.name} · {totalForms} formulario{totalForms !== 1 ? "s" : ""}
+                {totalForms} formulario{totalForms !== 1 ? "s" : ""}
               </p>
             )}
             {section === "tasks" && (
@@ -272,14 +281,15 @@ export default function UserAppPage({ user, onFillForm, onLogout, onSwitchToAdmi
             </div>
           </div>
 
-          {section === "forms" && projects.length > 1 && (
-            <select
-              value={selectedProjectId ?? ""}
-              onChange={(e) => setSelectedProjectId(e.target.value)}
-              className="flex-shrink-0 cursor-pointer rounded-lg border-[1.5px] border-slate-200 bg-slate-50 px-3 py-1.5 font-[inherit] text-[13px] text-slate-700 outline-none transition-colors focus:border-[#00c2a8]"
-            >
-              {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+          {/* Proyecto activo: centrado desde tablet; a la derecha en móvil. */}
+          {section === "forms" && selectedProject && (
+            <div className="flex-shrink-0 md:absolute md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2">
+              <ProjectSwitcher
+                projects={projects}
+                selectedId={selectedProjectId}
+                onChange={setSelectedProjectId}
+              />
+            </div>
           )}
         </header>
 
@@ -299,7 +309,7 @@ export default function UserAppPage({ user, onFillForm, onLogout, onSwitchToAdmi
             </span>
             <input
               type="text"
-              placeholder="Busca carpetas y formularios..."
+              placeholder="Busca formularios en todos los proyectos..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="box-border w-full rounded-lg border-[1.5px] border-slate-200 bg-slate-50 py-2.5 pl-10 pr-3 font-[inherit] text-[13px] text-[#0f172a] outline-none transition-colors focus:border-[#00c2a8] focus:bg-white"
@@ -310,7 +320,7 @@ export default function UserAppPage({ user, onFillForm, onLogout, onSwitchToAdmi
         {/* Lista */}
         <div className="animate-fade-up flex-1 overflow-y-auto px-4 py-4 sm:px-6">
 
-          {projects.length === 0 || totalForms === 0 ? (
+          {projects.length === 0 || (totalForms === 0 && !searching) ? (
             <div className="animate-fade-up px-6 py-20 text-center text-slate-400">
               <span className="mb-4 flex justify-center text-slate-300">
                 <Icon name="inbox" size={48} />
@@ -324,13 +334,15 @@ export default function UserAppPage({ user, onFillForm, onLogout, onSwitchToAdmi
             </div>
           ) : (
             filteredFolders.map((folder, i) => {
-              const isExpanded = expandedFolders.has(folder.id);
+              // Al buscar, las carpetas con resultados se muestran abiertas.
+              const isExpanded = searching || expandedFolders.has(folder.id);
               return (
                 <div key={folder.id} className="animate-fade-up mb-2.5" style={{ animationDelay: `${i * 40}ms` }}>
                   {/* Carpeta */}
                   <div
                     onClick={() => toggleFolder(folder.id)}
-                    className={`flex cursor-pointer items-center justify-between border border-slate-200 bg-white px-[18px] py-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.005] hover:shadow-[0_10px_24px_-10px_rgba(15,23,42,0.18)] ${isExpanded ? "rounded-t-xl" : "rounded-xl"}`}
+                    className={`flex cursor-pointer items-center justify-between border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.005] hover:shadow-[0_10px_24px_-10px_rgba(15,23,42,0.18)] ${isExpanded ? "rounded-t-xl" : "rounded-xl"}`}
+                    style={{ padding: rowPad[0] }}
                   >
                     <div className="flex items-center gap-3">
                       <span
@@ -341,7 +353,12 @@ export default function UserAppPage({ user, onFillForm, onLogout, onSwitchToAdmi
                       </span>
                       <div>
                         <div className="text-sm font-semibold text-[#0f172a]">{folder.name}</div>
-                        <div className="text-[11px] text-slate-400">{folder.forms.length} formulario{folder.forms.length !== 1 ? "s" : ""}</div>
+                        <div className="text-[11px] text-slate-400">
+                          {searching && (
+                            <span className="font-semibold text-[#0891b2]">{projectName(folder.projectId)} · </span>
+                          )}
+                          {folder.forms.length} formulario{folder.forms.length !== 1 ? "s" : ""}
+                        </div>
                       </div>
                     </div>
                     <span className="inline-block text-slate-400 transition-transform duration-200" style={{ transform: isExpanded ? "rotate(90deg)" : "rotate(0deg)" }}>
@@ -356,7 +373,8 @@ export default function UserAppPage({ user, onFillForm, onLogout, onSwitchToAdmi
                         <div
                           key={form.id}
                           onClick={() => onFillForm(folder.id, form.id)}
-                          className={`group flex cursor-pointer items-center justify-between bg-white px-[18px] py-3 transition-colors duration-150 ease-out hover:bg-[#f0fdf4] ${index > 0 ? "border-t border-slate-100" : ""}`}
+                          className={`group flex cursor-pointer items-center justify-between bg-white transition-colors duration-150 ease-out hover:bg-[#f0fdf4] ${index > 0 ? "border-t border-slate-100" : ""}`}
+                          style={{ padding: rowPad[1] }}
                         >
                           <div className="flex items-center gap-3">
                             <div

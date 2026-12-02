@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useFormRecords } from '../../hooks/useFormRecords';
 import { requestBulkPdfApi, deleteSubmissionApi, type RecordRowDto } from '../../services/api';
 import SubmissionsListView from './SubmissionsListView';
@@ -6,14 +6,21 @@ import ConfirmModal from '../common/ConfirmModal';
 import DeleteRecordModal from './DeleteRecordModal';
 import Icon from '../common/Icon';
 
+export type RecordFilters = { from: string; to: string; q: string };
+
 type Props = {
   formId: string;
   formName: string;
+  /**
+   * Reemplaza el botón "Enviar todos" (PDFs) por otra acción que recibe los
+   * filtros aplicados. Lo usa "Excel por correo" para su único botón.
+   */
+  renderAction?: (ctx: { filters: RecordFilters; total: number }) => ReactNode;
 };
 
 const SEARCH_DEBOUNCE_MS = 300;
 
-export default function RecordsTable({ formId, formName }: Props) {
+export default function RecordsTable({ formId, formName, renderAction }: Props) {
   const [from, setFrom] = useState<string>('');
   const [to, setTo] = useState<string>('');
   // Dos states para la búsqueda: `q` refleja lo que el usuario ve mientras
@@ -129,15 +136,19 @@ export default function RecordsTable({ formId, formName }: Props) {
             />
           </div>
         </div>
-        <button
-          type="button"
-          onClick={handleBulk}
-          disabled={bulkBusy || total === 0}
-          className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border-none bg-[linear-gradient(135deg,#00c2a8_0%,#0891b2_100%)] px-4 py-2.5 text-[12.5px] font-bold text-white shadow-[0_4px_14px_-4px_rgba(0,194,168,0.5)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-6px_rgba(0,194,168,0.6)] disabled:cursor-not-allowed disabled:translate-y-0 disabled:opacity-60 disabled:shadow-none"
-        >
-          <Icon name="package" size={15} />
-          {bulkBusy ? 'Enviando…' : `Enviar todos (${total})`}
-        </button>
+        {renderAction ? (
+          renderAction({ filters, total })
+        ) : (
+          <button
+            type="button"
+            onClick={handleBulk}
+            disabled={bulkBusy || total === 0}
+            className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border-none bg-[linear-gradient(135deg,#00c2a8_0%,#0891b2_100%)] px-4 py-2.5 text-[12.5px] font-bold text-white shadow-[0_4px_14px_-4px_rgba(0,194,168,0.5)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-6px_rgba(0,194,168,0.6)] disabled:cursor-not-allowed disabled:translate-y-0 disabled:opacity-60 disabled:shadow-none"
+          >
+            <Icon name="package" size={15} />
+            {bulkBusy ? 'Enviando…' : `Enviar todos (${total})`}
+          </button>
+        )}
       </div>
 
       {/* Estados

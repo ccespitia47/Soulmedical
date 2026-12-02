@@ -205,7 +205,7 @@ export default function HtmlCellMapper({
               onKeyUp={captureRange}
               onMouseUp={captureRange}
               onFocus={captureRange}
-              className="min-h-[400px] outline-none focus:outline-2 focus:outline-emerald-200"
+              className="keep-light min-h-[400px] outline-none focus:outline-2 focus:outline-emerald-200"
               dangerouslySetInnerHTML={{ __html: sanitizeHtml(body) }}
             />
           </div>

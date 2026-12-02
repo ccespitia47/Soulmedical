@@ -1,5 +1,6 @@
 import { useState } from "react";
 import MyTwoFactorModal from "./MyTwoFactorModal";
+import Icon from "../common/Icon";
 
 type MyTwoFactorButtonProps = {
   /** Permite override del estilo del botón para encajar en cada layout. */
@@ -26,7 +27,8 @@ export default function MyTwoFactorButton({
         onClick={() => setOpen(true)}
         className={className ?? defaultClass}
       >
-        🔐 Mi doble factor
+        <Icon name="shield" size={14} />
+        Mi doble factor
       </button>
       {open && <MyTwoFactorModal onClose={() => setOpen(false)} />}
     </>

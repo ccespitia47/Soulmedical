@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Icon from "../common/Icon";
 import { usePwaStore } from "../../store/usePwaStore";
 import { isIOS } from "../../lib/pwa";
 import PwaModalShell from "./PwaModalShell";
@@ -33,7 +34,8 @@ export default function InstallAppButton({ className }: InstallAppButtonProps) {
         onClick={() => (installPrompt ? void promptInstall() : setShowIos(true))}
         className={className ?? DEFAULT_CLASS}
       >
-        📲 Instalar app
+        <Icon name="download" size={14} />
+        Instalar app
       </button>
       {showIos && (
         <PwaModalShell

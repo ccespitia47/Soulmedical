@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { WidgetRenderProps } from "../../../types/widget.types";
+import MultiSelectMenu from "../../common/MultiSelectMenu";
 
 const REMEMBER_KEY = (widgetId: string) => `soulforms-select:${widgetId}`;
 
@@ -174,14 +175,29 @@ export default function SelectRender({ widget, hiddenWidgetIds }: WidgetRenderPr
     );
   }
 
-  // ── Modo compacto: <select> nativo (single o multiple) ──────────────────
+  // ── Modo compacto, múltiple: campo con flecha que abre casillas ─────────
+  // (el <select multiple> nativo se ve como una caja gris y pide Ctrl+clic).
+  if (multiple) {
+    return (
+      <div>
+        {labelEl}
+        <MultiSelectMenu
+          values={selected}
+          onChange={setSelected}
+          options={options}
+          placeholder={
+            (widget.config.placeholder as string) || "Selecciona una o varias opciones"
+          }
+          ariaLabel={widget.label}
+        />
+        {hiddenInputs}
+      </div>
+    );
+  }
+
+  // ── Modo compacto, única: <select> nativo ───────────────────────────────
   const onSelectChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    if (multiple) {
-      const picked = Array.from(e.target.selectedOptions).map((o) => o.value);
-      setSelected(picked);
-    } else {
-      setSelected(e.target.value ? [e.target.value] : []);
-    }
+    setSelected(e.target.value ? [e.target.value] : []);
   };
 
   return (
@@ -191,9 +207,8 @@ export default function SelectRender({ widget, hiddenWidgetIds }: WidgetRenderPr
         // UI-only: el nombre real lo llevan los hidden inputs para unificar
         // el shape (single vs multi) que consume FormData.
         name={`${widget.id}__ui`}
-        multiple={multiple}
-        required={widget.required && !multiple}
-        value={multiple ? selected : selected[0] ?? ""}
+        required={widget.required}
+        value={selected[0] ?? ""}
         onChange={onSelectChange}
         style={{
           width: "100%",
@@ -204,14 +219,11 @@ export default function SelectRender({ widget, hiddenWidgetIds }: WidgetRenderPr
           boxSizing: "border-box",
           color: "#111827",
           backgroundColor: "#fff",
-          minHeight: multiple ? 120 : undefined,
         }}
       >
-        {!multiple && (
-          <option value="" disabled={widget.required}>
-            {placeholder}
-          </option>
-        )}
+        <option value="" disabled={widget.required}>
+          {placeholder}
+        </option>
         {options.map((opt) => (
           <option key={opt} value={opt}>
             {opt}

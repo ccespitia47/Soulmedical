@@ -8,7 +8,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { In, Repository } from 'typeorm';
+import { In, IsNull, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { User, UserRole } from './user.entity';
 import { EmailService } from '../email/email.service';
@@ -179,6 +179,9 @@ export class UsersService {
 
   async findAll(): Promise<Omit<User, 'password'>[]> {
     const users = await this.usersRepository.find({
+      // Los eliminados (soft delete, ver `remove`) no se listan: siguen en la
+      // base por trazabilidad de sus envíos, pero ya no son usuarios.
+      where: { deletedAt: IsNull() },
       select: [
         'id',
         'name',

@@ -1,8 +1,23 @@
-import { useState, useRef } from "react";
+import { useCallback, useState, useRef } from "react";
 import type { WidgetRenderProps } from "../../../types/widget.types";
+import CameraCapture from "./CameraCapture";
+
+/**
+ * Celular/tablet: el input con `capture` abre la cámara nativa. En
+ * computador ese atributo se ignora (abre el explorador de archivos), así
+ * que se usa la cámara web dentro de la página.
+ */
+function prefersNativeCamera(): boolean {
+  if (typeof window === "undefined") return true;
+  const touch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+  return touch || !navigator.mediaDevices?.getUserMedia;
+}
 
 export default function PhotoRender({ widget }: WidgetRenderProps) {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [showCamera, setShowCamera] = useState(false);
+  const [cameraError, setCameraError] = useState("");
+  const nativeCamera = prefersNativeCamera();
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
 
@@ -34,6 +49,28 @@ export default function PhotoRender({ widget }: WidgetRenderProps) {
   const handleClear = () => {
     setImagePreview(null);
   };
+
+  const takePhoto = () => {
+    setCameraError("");
+    if (nativeCamera) cameraInputRef.current?.click();
+    else setShowCamera(true);
+  };
+
+  const handleCaptured = (dataUrl: string) => {
+    setShowCamera(false);
+    // Tamaño aproximado del JPEG (base64 ocupa ~4/3 del binario).
+    if ((dataUrl.length * 3) / 4 > maxSizeMB * 1024 * 1024) {
+      alert(`La foto excede el tamaño máximo de ${maxSizeMB} MB`);
+      return;
+    }
+    setImagePreview(dataUrl);
+  };
+
+  const handleCameraUnavailable = useCallback((message: string) => {
+    setShowCamera(false);
+    setCameraError(message);
+  }, []);
+  const closeCamera = useCallback(() => setShowCamera(false), []);
 
   return (
     <div>
@@ -84,7 +121,7 @@ export default function PhotoRender({ widget }: WidgetRenderProps) {
               {allowCamera && (
                 <button
                   type="button"
-                  onClick={() => cameraInputRef.current?.click()}
+                  onClick={takePhoto}
                   style={{
                     padding: "6px 14px",
                     fontSize: 13,
@@ -120,7 +157,20 @@ export default function PhotoRender({ widget }: WidgetRenderProps) {
                 </button>
               )}
             </div>
+            {cameraError && (
+              <span role="alert" style={{ fontSize: 12, color: "#b45309", textAlign: "center" }}>
+                {cameraError}
+              </span>
+            )}
           </div>
+
+          {showCamera && (
+            <CameraCapture
+              onCapture={handleCaptured}
+              onClose={closeCamera}
+              onUnavailable={handleCameraUnavailable}
+            />
+          )}
 
           {/* Hidden inputs */}
           {allowCamera && (

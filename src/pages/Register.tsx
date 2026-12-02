@@ -27,7 +27,7 @@ export default function Register({ onBackToLogin }: RegisterProps) {
   const handleSubmit = async () => {
     setError("");
     setSuccess("");
-    if (!name || !email || !password || !confirm) {
+    if (!name || !documentNumber.trim() || !email || !password || !confirm) {
       setError("Por favor completa todos los campos.");
       return;
     }
@@ -100,12 +100,12 @@ export default function Register({ onBackToLogin }: RegisterProps) {
                 type="text"
                 value={documentNumber}
                 onChange={(e) => setDocumentNumber(e.target.value)}
-                placeholder="Opcional"
+                placeholder="Número de documento"
                 className={INPUT_CLASS}
               />
             </Field>
 
-            <Field label="Correo electrónico" icon="mail">
+            <Field label="Correo electrónico corporativo" icon="mail">
               <input
                 type="email"
                 value={email}

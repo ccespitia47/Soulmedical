@@ -1,0 +1,40 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   Menú lateral de Vista App (`.user-sidebar`) según el tema
+   ──────────────────────────────────────────────────────────────────────────
+   El menú se diseñó oscuro fijo (bg #1e293b con textos `text-white/NN`).
+   - Claro: se vuelve blanco con textos pizarra, como el resto de la página.
+   - Oscuro / Noche: toma la superficie del tema activo.
+   Las insignias (rojo) y el avatar (fondo en línea) conservan su texto blanco.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+@layer utilities {
+  /* ── Claro ─────────────────────────────────────────────────────────────── */
+  :where([data-theme="light"]) .user-sidebar {
+    &.bg-\[\#1e293b\] {
+      background-color: #ffffff;
+      border-right: 1px solid #e2e8f0;
+    }
+    & :is(.text-white):not(.bg-red-500, [style*="background"]) { color: #0f172a; }
+    & .text-white\/70 { color: #475569; }
+    & :is(.text-white\/50, .text-white\/45) { color: #64748b; }
+    & .text-white\/40 { color: #94a3b8; }
+    & .text-\[\#2dd4bf\] { color: #0f766e; }
+    & .text-red-300 { color: #dc2626; }
+
+    & :is(.border-white\/15, .border-white\/\[0\.08\]) { border-color: #e2e8f0; }
+    & .bg-white\/\[0\.08\] { background-color: #e2e8f0; }
+    & .bg-white\/5 { background-color: #f8fafc; }
+    & .from-\[\#00c2a8\]\/25 { --tw-gradient-from: rgb(0 194 168 / 0.14); }
+    & .to-\[\#0891b2\]\/15 { --tw-gradient-to: rgb(8 145 178 / 0.08); }
+
+    & :is(.hover\:bg-white\/10, .hover\:bg-white\/\[0\.06\]):hover { background-color: #f1f5f9; }
+    & .hover\:text-white:hover { color: #0f172a; }
+    & .group:hover :is(.group-hover\:text-white\/70) { color: #334155; }
+  }
+
+  /* ── Oscuro / Noche ────────────────────────────────────────────────────── */
+  :where([data-theme="dark"], [data-theme="midnight"]) .user-sidebar.bg-\[\#1e293b\] {
+    background-color: var(--theme-bg-elev);
+    border-right: 1px solid var(--theme-border);
+  }
+}

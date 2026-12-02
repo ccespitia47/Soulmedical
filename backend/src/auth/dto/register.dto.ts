@@ -4,6 +4,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   MinLength,
 } from 'class-validator';
 import { UserRole } from '../../users/user.entity';
@@ -19,9 +20,9 @@ export class RegisterDto {
   @MinLength(6, { message: 'La contraseña debe tener al menos 6 caracteres' })
   password: string;
 
-  @IsOptional()
-  @IsString()
-  documentNumber?: string;
+  @IsString({ message: 'El documento de identidad es requerido' })
+  @Matches(/\S/, { message: 'El documento de identidad es requerido' })
+  documentNumber: string;
 
   @IsOptional()
   @IsEnum(UserRole, { message: 'Rol no válido' })

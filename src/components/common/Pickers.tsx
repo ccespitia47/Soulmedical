@@ -18,31 +18,66 @@ export function ColorPicker({
   onChange: (v: string) => void;
   colors: ColorOption[];
 }) {
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  // Color libre: el elegido no está en la paleta (o se elige con el selector).
+  const custom = selected && !colors.some((c) => same(c.value, selected)) ? selected : null;
+  // El anillo del seleccionado usa el fondo del tema (en oscuro no queda blanco).
+  const ring = (v: string) =>
+    `0 0 0 3px var(--theme-bg-elev, #fff), 0 0 0 5px ${v}, 0 6px 14px -4px ${v}99`;
+  const check = (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 12l5 5L20 7" />
+    </svg>
+  );
+
   return (
-    <div className="mb-4 flex flex-wrap gap-2.5">
+    <div role="radiogroup" aria-label="Color" className="mb-4 grid grid-cols-[repeat(auto-fill,minmax(32px,1fr))] justify-items-center gap-2.5">
       {colors.map((c) => {
-        const active = selected === c.value;
+        const active = same(selected, c.value);
         return (
           <button
             key={c.id}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            aria-label={c.label}
             onClick={() => onChange(c.value)}
             title={c.label}
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-110"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#00c2a8]"
             style={{
               background: c.value,
-              boxShadow: active
-                ? `0 0 0 3px #fff, 0 0 0 5px ${c.value}, 0 6px 14px -4px ${c.value}99`
-                : `0 2px 6px -2px ${c.value}66`,
+              boxShadow: active ? ring(c.value) : `0 2px 6px -2px ${c.value}66`,
             }}
           >
-            {active && (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M5 12l5 5L20 7" />
-              </svg>
-            )}
+            {active && check}
           </button>
         );
       })}
+
+      {/* Color personalizado: rueda de color que abre el selector del sistema. */}
+      <label
+        title={custom ? `Personalizado (${custom})` : "Color personalizado"}
+        className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-110 focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-[#00c2a8]"
+        style={{
+          background: custom ?? "conic-gradient(#ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #ef4444)",
+          boxShadow: custom ? ring(custom) : "0 2px 6px -2px rgba(15,23,42,0.35)",
+        }}
+      >
+        {custom ? (
+          check
+        ) : (
+          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white text-[13px] font-bold leading-none text-slate-700">
+            +
+          </span>
+        )}
+        <input
+          type="color"
+          aria-label="Color personalizado"
+          value={custom ?? "#00c2a8"}
+          onChange={(e) => onChange(e.target.value)}
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        />
+      </label>
     </div>
   );
 }

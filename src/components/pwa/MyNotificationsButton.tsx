@@ -1,5 +1,6 @@
 import { useState } from "react";
 import MyNotificationsModal from "./MyNotificationsModal";
+import Icon from "../common/Icon";
 
 type MyNotificationsButtonProps = {
   /** Override del estilo para encajar en cada layout (igual que MyTwoFactorButton). */
@@ -14,7 +15,8 @@ export default function MyNotificationsButton({ className }: MyNotificationsButt
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={className ?? DEFAULT_CLASS}>
-        🔔 Notificaciones
+        <Icon name="bell" size={14} />
+        Notificaciones
       </button>
       {open && <MyNotificationsModal onClose={() => setOpen(false)} />}
     </>

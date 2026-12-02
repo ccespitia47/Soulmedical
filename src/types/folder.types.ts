@@ -93,14 +93,35 @@ export type TemplateFolderItem = {
   createdAt: string;
 };
 
-export const PROJECT_COLORS = [
-  { id: "teal",   value: "#00c2a8", label: "Verde"   },
-  { id: "blue",   value: "#3b82f6", label: "Azul"    },
-  { id: "purple", value: "#8b5cf6", label: "Morado"  },
-  { id: "orange", value: "#f97316", label: "Naranja" },
-  { id: "pink",   value: "#ec4899", label: "Rosa"    },
-  { id: "indigo", value: "#6366f1", label: "Indigo"  },
+// Paleta compartida por proyectos y carpetas, ordenada por tono. Conserva los
+// valores de la paleta anterior (los ya guardados siguen marcándose) y suma
+// los colores del logo Grupo Soul. El selector también permite un color libre.
+const ENTITY_COLORS = [
+  { id: "teal",    value: "#00c2a8", label: "Turquesa"     },
+  { id: "emerald", value: "#10b981", label: "Esmeralda"    },
+  { id: "green",   value: "#22c55e", label: "Verde"        },
+  { id: "lime",    value: "#84cc16", label: "Lima"         },
+  { id: "yellow",  value: "#eab308", label: "Amarillo"     },
+  { id: "gold",    value: "#F3B01C", label: "Dorado Soul"  },
+  { id: "amber",   value: "#f59e0b", label: "Ámbar"        },
+  { id: "orange",  value: "#f97316", label: "Naranja"      },
+  { id: "brown",   value: "#a16207", label: "Café"         },
+  { id: "red",     value: "#ef4444", label: "Rojo"         },
+  { id: "rose",    value: "#f43f5e", label: "Coral"        },
+  { id: "pink",    value: "#ec4899", label: "Rosa"         },
+  { id: "magenta", value: "#A62E8A", label: "Magenta Soul" },
+  { id: "fuchsia", value: "#d946ef", label: "Fucsia"       },
+  { id: "purple",  value: "#8b5cf6", label: "Morado"       },
+  { id: "indigo",  value: "#6366f1", label: "Índigo"       },
+  { id: "blue",    value: "#3b82f6", label: "Azul"         },
+  { id: "navy",    value: "#1e40af", label: "Azul marino"  },
+  { id: "sky",     value: "#0ea5e9", label: "Celeste"      },
+  { id: "cyan",    value: "#06b6d4", label: "Cian"         },
+  { id: "slate",   value: "#475569", label: "Pizarra"      },
+  { id: "gray",    value: "#6b7280", label: "Gris"         },
 ];
+
+export const PROJECT_COLORS = ENTITY_COLORS;
 
 // `id` es ahora una clave de icono SVG (ver components/common/Icon.tsx).
 // Los proyectos creados antes guardan un emoji; EntityIcon los mapea.
@@ -115,14 +136,7 @@ export const PROJECT_ICONS = [
   { id: "target",   label: "Objetivos"    },
 ];
 
-export const FOLDER_COLORS = [
-  { id: "teal",   value: "#00c2a8", label: "Verde"   },
-  { id: "blue",   value: "#3b82f6", label: "Azul"    },
-  { id: "purple", value: "#8b5cf6", label: "Morado"  },
-  { id: "orange", value: "#f97316", label: "Naranja" },
-  { id: "pink",   value: "#ec4899", label: "Rosa"    },
-  { id: "gray",   value: "#6b7280", label: "Gris"    },
-];
+export const FOLDER_COLORS = ENTITY_COLORS;
 
 export const FOLDER_ICONS = [
   { id: "folder",    label: "Carpeta"      },

@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "./styles/theme-dark.css";
+@import "./styles/theme-sidebar.css";
 
 @theme {
   --font-sans: 'DM Sans', 'Segoe UI', sans-serif;
@@ -57,8 +59,8 @@ body {
    Se engancha la variante a `data-theme`. Incluye `midnight` además de `dark`:
    el tema es global y `midnight` se elige desde HomeSidebar; mapear solo `dark`
    dejaría a ese usuario con formularios claros sobre un fondo casi negro.
-   El selector apunta al div que renderiza `ThemeProvider`, no a `html`: el
-   atributo `data-theme` no está en el elemento raíz. */
+   ThemeProvider pone `data-theme` en su div y también en <html> (para portales).
+   Ver además styles/theme-dark.css (traduce colores claros fijos). */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, [data-theme="midnight"], [data-theme="midnight"] *));
 
 /* ── Tokens de tema (ThemeContext aplica data-theme) ──────────────────────── */
@@ -82,40 +84,50 @@ body {
   --theme-nest-border: #e2e6ec;
 }
 
+/* Oscuro: grafito neutro (sin tinte azul), superficies en escalones claros
+   para que tarjetas, campos y bordes se distingan del fondo. */
 [data-theme="dark"] {
-  --theme-bg: #0c121d;
-  --theme-bg-elev: #111827;
-  --theme-bg-hover: #162033;
-  --theme-border: #1a2230;
-  --theme-text: #cbd5e1;
-  --theme-text-strong: #f1f5f9;
-  --theme-text-muted: #64748b;
-  --theme-label: #64748b;
-  --theme-badge-bg: #1f2937;
-  --theme-badge-text: #94a3b8;
-  --theme-input-bg: #111827;
-  --theme-input-border: #1f2937;
-  --theme-placeholder: #64748b;
-  --theme-kbd-bg: #1e293b;
-  --theme-kbd-text: #94a3b8;
-  --theme-nest-border: #1f2937;
+  --theme-bg: #111316;
+  --theme-bg-elev: #1a1d22;
+  --theme-bg-elev-2: #202329;
+  --theme-bg-hover: #272b32;
+  --theme-border: #2e333b;
+  --theme-text: #d6dae0;
+  --theme-text-strong: #f5f6f8;
+  --theme-text-muted: #a1a8b3;
+  --theme-label: #8c939e;
+  --theme-badge-bg: #2a2e35;
+  --theme-badge-text: #c0c6cf;
+  --theme-input-bg: #15181c;
+  --theme-input-border: #3a4049;
+  --theme-placeholder: #7b828d;
+  --theme-kbd-bg: #2a2e35;
+  --theme-kbd-text: #b4bac3;
+  --theme-nest-border: #2e333b;
+  --theme-accent-text: #2ee6cc;
+  color-scheme: dark;
 }
 
+/* Noche: azul marino profundo, más contraste y acento turquesa más vivo. */
 [data-theme="midnight"] {
-  --theme-bg: #080d18;
-  --theme-bg-elev: #0e1424;
-  --theme-bg-hover: #161f33;
-  --theme-border: #141b2a;
-  --theme-text: #b8c4d6;
-  --theme-text-strong: #f1f5f9;
-  --theme-text-muted: #5a6478;
-  --theme-label: #5a6478;
-  --theme-badge-bg: #1c2538;
-  --theme-badge-text: #9ba9c2;
-  --theme-input-bg: #0e1424;
-  --theme-input-border: #1c2538;
-  --theme-placeholder: #5a6478;
-  --theme-kbd-bg: #1c2538;
-  --theme-kbd-text: #9ba9c2;
-  --theme-nest-border: #1c2538;
+  --theme-bg: #060a13;
+  --theme-bg-elev: #0c1322;
+  --theme-bg-elev-2: #111a2e;
+  --theme-bg-hover: #16213a;
+  --theme-border: #1d2944;
+  --theme-text: #c9d3e4;
+  --theme-text-strong: #eef3fb;
+  --theme-text-muted: #95a2ba;
+  --theme-label: #7d8aa3;
+  --theme-badge-bg: #17223b;
+  --theme-badge-text: #aab7cf;
+  --theme-input-bg: #09101d;
+  --theme-input-border: #26345a;
+  --theme-placeholder: #66748f;
+  --theme-kbd-bg: #17223b;
+  --theme-kbd-text: #aab7cf;
+  --theme-nest-border: #1d2944;
+  --theme-accent-text: #3ff0d8;
+  color-scheme: dark;
 }
+

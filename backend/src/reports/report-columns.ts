@@ -1,14 +1,9 @@
-// Construcción de columnas del reporte xlsx.
+// Utilidades del reporte xlsx: lectura de valores y selección de campos.
+// El armado de filas y columnas está en report-rows.ts.
 //
-// La mayoría de widgets se exportan como una sola columna (valor plano). El
-// widget `subform` es especial: su valor en `submission.data[widgetId]` es un
-// string JSON con un arreglo de entradas (`SubformEntry[]`), y cada entrada es
-// un objeto keyed por el id de los campos internos. Además los campos internos
-// multi-valor (checkbox) guardan a su vez un arreglo JSON (`["Opción 1"]`).
-//
-// Para que el reporte salga "desplegado en columnas", cada campo interno del
-// subformulario se convierte en su propia columna. Si algún envío tiene varias
-// entradas, se generan columnas numeradas por entrada (`#1`, `#2`, ...).
+// El widget `subform` guarda en `submission.data[widgetId]` un string JSON con
+// un arreglo de entradas, cada una keyed por el id de los campos internos. Los
+// campos internos multi-valor (checkbox) guardan a su vez un arreglo JSON.
 
 export type ReportWidget = {
   id: string;
@@ -18,16 +13,6 @@ export type ReportWidget = {
 };
 
 type SubformInnerField = { id: string; label: string; type?: string };
-
-export type ReportColumn = {
-  header: string;
-  key: string;
-  value: (data: Record<string, unknown> | undefined) => string;
-  // Si true, la celda se genera con alignment.wrapText en ExcelJS para
-  // que los \n del contenido se muestren como saltos reales dentro de la celda.
-  // Aplica a widgets tipo textarea.
-  wrapText?: boolean;
-};
 
 /** Convierte un valor arbitrario en texto plano para una celda. */
 export function stringifyCell(value: unknown): string {
@@ -90,59 +75,61 @@ export function getSubformInnerFields(widget: ReportWidget): SubformInnerField[]
     .map((x) => ({ id: x.id, label: x.label, type: x.type }));
 }
 
-/** Cuenta cuántas entradas tiene el subformulario en un envío dado. */
-export function countSubformEntries(raw: unknown): number {
-  return parseSubformEntries(raw).length;
+/** Separador de los ids de campos internos: `subformId::fieldId`. */
+export const SUBFORM_FIELD_SEP = '::';
+
+/**
+ * Widgets a exportar según lo que eligió el usuario, en el orden del
+ * formulario. Acepta el id del widget (todo el widget, incluido un
+ * subformulario completo) o `subformId::fieldId` para elegir campos sueltos
+ * de un subformulario; en ese caso el subformulario se exporta solo con esos
+ * campos. Con `allIfEmpty` y sin selección se exporta todo.
+ */
+export function selectReportFields(
+  widgets: ReportWidget[],
+  fieldIds: string[],
+  allIfEmpty = false,
+): ReportWidget[] {
+  const requested = new Set(fieldIds);
+  const all = allIfEmpty && requested.size === 0;
+  const out: ReportWidget[] = [];
+  for (const w of widgets) {
+    if (!w?.id || !w.label || NON_DATA_TYPES.has(w.type)) continue;
+    const isSubform = w.type === 'subform' && Array.isArray(w.config?.fields);
+    if (!isSubform) {
+      if (all || requested.has(w.id)) out.push(w);
+      continue;
+    }
+    const whole = all || requested.has(w.id);
+    const picked = (w.config!.fields as Array<{ id?: unknown; type?: unknown }>).filter(
+      (f) =>
+        typeof f?.id === 'string' &&
+        !NON_DATA_TYPES.has(String(f.type ?? '')) &&
+        (whole || requested.has(`${w.id}${SUBFORM_FIELD_SEP}${f.id}`)),
+    );
+    // Subformulario sin campos definidos: se exporta como una columna.
+    if (whole && (w.config!.fields as unknown[]).length === 0) out.push(w);
+    else if (picked.length > 0) out.push({ ...w, config: { ...w.config, fields: picked } });
+  }
+  return out;
 }
 
 /**
- * Construye la lista de columnas del reporte. `maxEntriesByWidget` indica, por
- * cada widget subformulario, el número máximo de entradas observado en los
- * envíos (para saber cuántas columnas por entrada generar).
+ * Widgets que no guardan datos (encabezados, bloques HTML, imágenes y videos
+ * fijos del formulario): no van al reporte. En subformularios el bloque HTML
+ * se llama `htmlblock`.
  */
-export function buildReportColumns(
-  fields: ReportWidget[],
-  maxEntriesByWidget: Record<string, number>,
-): ReportColumn[] {
-  const cols: ReportColumn[] = [];
+export const NON_DATA_TYPES = new Set(['header', 'html_block', 'htmlblock', 'image', 'video']);
 
-  for (const f of fields) {
-    const inner = f.type === 'subform' ? getSubformInnerFields(f) : [];
-
-    if (f.type === 'subform' && inner.length > 0) {
-      const widgetId = f.id;
-      // Al menos una entrada para que la estructura del subformulario siempre
-      // aparezca, aunque ningún envío tenga datos todavía.
-      const count = Math.max(1, maxEntriesByWidget[widgetId] ?? 0);
-
-      for (let e = 0; e < count; e++) {
-        const entryIndex = e;
-        for (const field of inner) {
-          const fieldId = field.id;
-          const header =
-            count > 1
-              ? `${f.label} #${e + 1} - ${field.label}`
-              : `${f.label} - ${field.label}`;
-          cols.push({
-            header,
-            key: `${widgetId}::${entryIndex}::${fieldId}`,
-            value: (data) => {
-              const entries = parseSubformEntries(data?.[widgetId]);
-              return formatSubformCell(entries[entryIndex]?.[fieldId]);
-            },
-          });
-        }
-      }
-    } else {
-      const widgetId = f.id;
-      cols.push({
-        header: f.label,
-        key: widgetId,
-        value: (data) => stringifyCell(data?.[widgetId]),
-        wrapText: f.type === 'textarea',
-      });
+/** Llaves de actividades guardadas por el widget pending_activity. */
+export function activityKeysOf(value: unknown): string[] {
+  let v = value;
+  if (typeof v === 'string') {
+    try {
+      v = JSON.parse(v);
+    } catch {
+      return [];
     }
   }
-
-  return cols;
+  return Array.isArray(v) ? v.filter((k): k is string => typeof k === 'string') : [];
 }

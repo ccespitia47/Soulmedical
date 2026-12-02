@@ -22,7 +22,7 @@ export default function PreviewModal({ title, html, onClose }: PreviewModalProps
         <div className="flex-1 overflow-y-auto bg-[#f0f4f8] p-6">
           <div
             dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }}
-            className="rounded-lg bg-white"
+            className="keep-light rounded-lg bg-white"
           />
         </div>
         <div className="flex justify-end border-t border-slate-200 px-5 py-4">

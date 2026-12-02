@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { useTheme, type Theme, type Density } from "../../context/ThemeContext";
+import { useTheme } from "../../context/ThemeContext";
 import type { FolderItem } from "../../types/folder.types";
 import type { RecentEntry } from "../../hooks/useHomePersistence";
 import Icon from "../common/Icon";
 import QuickPanel from "./QuickPanel";
+import SidebarSearch from "./SidebarSearch";
+import AppearanceSettings from "../common/AppearanceSettings";
 import ProjectRow, { type ProjectRowProps } from "./ProjectRow";
 
 // Teal de marca del app + acentos del logo Grupo Soul (dorado y magenta)
@@ -41,7 +43,7 @@ export default function HomeSidebar({
   open = false,
   onClose,
 }: HomeSidebarProps) {
-  const { theme, density, T, setTheme, setDensity } = useTheme();
+  const { T } = useTheme();
   const [quickMode, setQuickMode] = useState<"recents" | "favorites" | null>(null);
   const [showSettings, setShowSettings] = useState(false);
 
@@ -62,19 +64,17 @@ export default function HomeSidebar({
         style={{ background: T.bg, color: T.text, borderColor: T.border }}
       >
       <div className="relative px-3.5 pb-2.5 pt-3.5">
-        <div
-          className="flex items-center gap-2 rounded-lg border px-3 py-2.5 text-xs"
-          style={{ background: T.inputBg, borderColor: T.inputBorder, color: T.placeholder }}
-        >
-          <Icon name="search" size={14} />
-          <span className="flex-1">Buscar o saltar a…</span>
-          <span
-            className="rounded font-mono text-[10px] font-semibold"
-            style={{ color: T.kbdText, background: T.kbdBg, padding: "2px 6px" }}
-          >
-            ⌘K
-          </span>
-        </div>
+        <SidebarSearch
+          T={T}
+          projects={projects}
+          folders={folders}
+          onPickForm={onNavigateToForm}
+          onPickFolder={(folderId) => onNavigateToForm(folderId, "")}
+          onPickProject={(projectId) => {
+            const p = projects.find((x) => x.id === projectId);
+            if (p) buildProjectRowProps(p).onSelect();
+          }}
+        />
         <div className="mt-2 flex gap-2">
           {(["recents", "favorites"] as const).map((m) => {
             const active = quickMode === m;
@@ -217,68 +217,7 @@ export default function HomeSidebar({
               className="absolute bottom-[calc(100%+8px)] right-0 z-[100] min-w-[200px] rounded-[10px] border p-3.5 shadow-[0_10px_30px_rgba(0,0,0,0.25)]"
               style={{ background: T.bgElev, borderColor: T.border }}
             >
-              <p
-                className="m-0 mb-2 text-[10px] font-bold uppercase tracking-[0.08em]"
-                style={{ color: T.label }}
-              >
-                Apariencia
-              </p>
-              <div
-                className="mb-3 flex gap-0.5 rounded-[7px] p-0.5"
-                style={{ background: T.bg }}
-              >
-                {(["light", "dark", "midnight"] as Theme[]).map((t) => {
-                  const active = theme === t;
-                  return (
-                    <button
-                      key={t}
-                      onClick={() => setTheme(t)}
-                      className="flex flex-1 cursor-pointer flex-col items-center gap-[3px] rounded-[5px] border-none px-1 py-1.5 font-sans text-[13px] transition-all"
-                      style={{
-                        background: active ? ACCENT : "transparent",
-                        color: active ? "#fff" : T.textMuted,
-                      }}
-                    >
-                      <Icon name={t === "light" ? "sun" : t === "dark" ? "moon" : "moonStars"} size={15} />
-                      <span className="text-[9px] font-semibold">
-                        {t === "light" ? "Claro" : t === "dark" ? "Oscuro" : "Noche"}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <p
-                className="m-0 mb-2 text-[10px] font-bold uppercase tracking-[0.08em]"
-                style={{ color: T.label }}
-              >
-                Densidad
-              </p>
-              <div
-                className="flex gap-0.5 rounded-[7px] p-0.5"
-                style={{ background: T.bg }}
-              >
-                {(["compact", "regular", "comfy"] as Density[]).map((d) => {
-                  const active = density === d;
-                  return (
-                    <button
-                      key={d}
-                      onClick={() => setDensity(d)}
-                      className="flex flex-1 cursor-pointer flex-col items-center gap-[3px] rounded-[5px] border-none px-1 py-1.5 font-sans transition-all"
-                      style={{
-                        background: active ? ACCENT : "transparent",
-                        color: active ? "#fff" : T.textMuted,
-                      }}
-                    >
-                      <span className="text-[11px] font-bold">
-                        {d === "compact" ? "S" : d === "regular" ? "M" : "L"}
-                      </span>
-                      <span className="text-[9px] font-semibold">
-                        {d === "compact" ? "Compacto" : d === "regular" ? "Normal" : "Espacioso"}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              <AppearanceSettings />
             </div>
           )}
         </div>

@@ -1,4 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import {
+  ActivityReportService,
+  activityDisplay,
+  activityKeys,
+  type ActivityInfo,
+} from './activity-report.service';
+import { PENDING_ACTIVITY_WIDGET } from './planning.service';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { FormSubmission, FormSubmissionDocument } from './form-submission.schema';
@@ -32,6 +39,8 @@ export class RecordsService {
     private readonly submissionModel: Model<FormSubmissionDocument>,
     private readonly formsService: FormsService,
     private readonly usersService: UsersService,
+    // Opcional: los specs construyen el service sin él.
+    @Optional() private readonly activityReport?: ActivityReportService,
   ) {}
 
   async listByForm(
@@ -93,11 +102,22 @@ export class RecordsService {
     const userIds = Array.from(new Set(filtered.map((d) => (d as any).submittedById).filter(Boolean))) as number[];
     const userMap = await this.usersService.findByIds(userIds);
 
+    // "Actividades pendientes" guarda llaves internas: se muestran legibles.
+    const activityLabels = new Map<string, Map<string, ActivityInfo>>();
+    for (const w of widgets) {
+      if (w.type !== PENDING_ACTIVITY_WIDGET || !this.activityReport) continue;
+      const keys = [...new Set(filtered.flatMap((d) => activityKeys(d.data?.[w.id])))];
+      if (keys.length) activityLabels.set(w.id, await this.activityReport.resolveLabels(w, keys));
+    }
+
     const data: RecordRow[] = filtered.map((d) => {
       const summary: Record<string, string> = {};
       for (const w of widgets) {
         const raw = d.data?.[w.id];
-        summary[w.label ?? w.id] = raw == null ? '' : String(raw);
+        const labels = activityLabels.get(w.id);
+        summary[w.label ?? w.id] = labels
+          ? activityKeys(raw).map((k) => activityDisplay(labels.get(k))).join(' | ')
+          : raw == null ? '' : String(raw);
       }
       const uid = (d as any).submittedById as number | null;
       return {

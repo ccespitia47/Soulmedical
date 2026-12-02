@@ -1,0 +1,198 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   Temas Oscuro y Noche para TODA la aplicación
+   ──────────────────────────────────────────────────────────────────────────
+   La mayoría de pantallas se escribieron con colores claros fijos (clases
+   Tailwind como `bg-white`, `text-slate-500`, o estilos en línea como
+   `color: "#111827"`). En vez de reescribir cientos de componentes, este
+   archivo traduce esos colores claros a la paleta del tema activo
+   (variables `--theme-*` de index.css) cuando `data-theme` es dark/midnight.
+
+   Reglas del juego:
+   - Solo actúa bajo `[data-theme="dark"|"midnight"]` (ThemeProvider lo pone
+     en <html>, así que también cubre modales en portal).
+   - Respeta los componentes que ya traen su versión oscura (`dark:`).
+   - Respeta lo que debe seguir pareciendo papel: cualquier contenedor con la
+     clase `keep-light` (vistas previas de correo/PDF) conserva sus colores.
+   - Las clases van en la capa `utilities` y DESPUÉS de las de Tailwind: a
+     igual especificidad ganan, y los `hover:` originales se re-mapean abajo.
+   - Los estilos en línea solo se pueden vencer con !important; se apunta al
+     color exacto (el navegador los serializa como rgb()).
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* Fondo del documento (fuera de las tarjetas, rebote del scroll). */
+html:is([data-theme="dark"], [data-theme="midnight"]),
+html:is([data-theme="dark"], [data-theme="midnight"]) body,
+html:is([data-theme="dark"], [data-theme="midnight"]) #root {
+  background-color: var(--theme-bg);
+  color: var(--theme-text);
+}
+
+@layer utilities {
+  :where([data-theme="dark"], [data-theme="midnight"]) {
+    /* ── Superficies ─────────────────────────────────────────────────────── */
+    & :where(.bg-white, .bg-\[\#fff\], .bg-\[\#ffffff\]):not([class*="dark:"], .keep-light, .keep-light *) {
+      background-color: var(--theme-bg-elev);
+    }
+    & :where(.bg-white\/95, .bg-white\/90, .bg-white\/80, .bg-white\/70, .bg-white\/60):not([class*="dark:"], .keep-light, .keep-light *) {
+      background-color: color-mix(in srgb, var(--theme-bg-elev) 88%, transparent);
+    }
+    & :where(.bg-\[\#f8fafc\], .bg-\[\#f0f4f8\], .bg-\[\#fafbfc\]):not([class*="dark:"], .keep-light, .keep-light *) {
+      background-color: var(--theme-bg);
+    }
+    & :where(.bg-slate-50, .bg-gray-50, .bg-\[\#fafafa\], .bg-\[\#f9fafb\]):not([class*="dark:"], .keep-light, .keep-light *) {
+      background-color: var(--theme-bg-elev-2);
+    }
+    & :where(.bg-slate-100, .bg-gray-100, .bg-\[\#f1f5f9\]):not([class*="dark:"], .keep-light, .keep-light *) {
+      background-color: var(--theme-bg-hover);
+    }
+    & :where(.bg-slate-200, .bg-gray-200):not([class*="dark:"], .keep-light, .keep-light *) {
+      background-color: var(--theme-border);
+    }
+
+    /* Hover/focus de superficies claras (mismo peso que los de Tailwind). */
+    & :where(.hover\:bg-white, .hover\:bg-slate-50, .hover\:bg-gray-50):hover:not([class*="dark:"], .keep-light, .keep-light *),
+    & :where(.hover\:bg-slate-100, .hover\:bg-gray-100):hover:not([class*="dark:"], .keep-light, .keep-light *),
+    & :where(.focus-visible\:bg-slate-100):focus-visible:not([class*="dark:"], .keep-light, .keep-light *),
+    & :where(.focus\:bg-white):focus:not([class*="dark:"], .keep-light, .keep-light *) {
+      background-color: var(--theme-bg-hover);
+    }
+    & :where(.hover\:bg-slate-200, .hover\:bg-gray-200):hover:not([class*="dark:"], .keep-light, .keep-light *) {
+      background-color: var(--theme-border);
+    }
+
+    /* Fondos de color suave (avisos, chips, filas seleccionadas). */
+    & :where(.bg-red-50, .bg-rose-50, .bg-\[\#fef2f2\], .bg-\[\#fee2e2\]):not([class*="dark:"], .keep-light, .keep-light *) { background-color: rgb(239 68 68 / 0.14); }
+    & :where(.bg-amber-50, .bg-yellow-50, .bg-orange-50, .bg-\[\#fffbeb\]):not([class*="dark:"], .keep-light, .keep-light *) { background-color: rgb(245 158 11 / 0.14); }
+    & :where(.bg-emerald-50, .bg-green-50, .bg-\[\#f0fdf4\], .bg-\[\#ecfdf5\]):not([class*="dark:"], .keep-light, .keep-light *) { background-color: rgb(16 185 129 / 0.14); }
+    & :where(.bg-teal-50, .bg-cyan-50, .bg-\[\#f0fdfa\], .bg-\[\#ecfeff\]):not([class*="dark:"], .keep-light, .keep-light *) { background-color: rgb(0 194 168 / 0.14); }
+    & :where(.bg-blue-50, .bg-sky-50, .bg-indigo-50):not([class*="dark:"], .keep-light, .keep-light *) { background-color: rgb(59 130 246 / 0.15); }
+    & :where(.bg-violet-50, .bg-purple-50, .bg-fuchsia-50, .bg-pink-50):not([class*="dark:"], .keep-light, .keep-light *) { background-color: rgb(168 85 247 / 0.15); }
+    & :where(.hover\:bg-\[\#f0fdf4\], .hover\:bg-emerald-50, .hover\:bg-teal-50):hover:not([class*="dark:"], .keep-light, .keep-light *) { background-color: rgb(0 194 168 / 0.12); }
+    & :where(.hover\:bg-red-50):hover:not([class*="dark:"], .keep-light, .keep-light *) { background-color: rgb(239 68 68 / 0.16); }
+
+    /* ── Texto ───────────────────────────────────────────────────────────── */
+    & :where(.text-slate-900, .text-slate-800, .text-gray-900, .text-gray-800, .text-black, .text-\[\#0f172a\], .text-\[\#111827\], .text-\[\#1e293b\]):not([class*="dark:"], .keep-light, .keep-light *) {
+      color: var(--theme-text-strong);
+    }
+    & :where(.text-slate-700, .text-slate-600, .text-gray-700, .text-gray-600, .text-\[\#374151\], .text-\[\#334155\]):not([class*="dark:"], .keep-light, .keep-light *) {
+      color: var(--theme-text);
+    }
+    & :where(.text-slate-500, .text-gray-500, .text-\[\#64748b\], .text-\[\#6b7280\]):not([class*="dark:"], .keep-light, .keep-light *) {
+      color: var(--theme-text-muted);
+    }
+    & :where(.text-slate-400, .text-gray-400, .text-slate-300, .text-gray-300, .text-\[\#94a3b8\], .text-\[\#9ca3af\]):not([class*="dark:"], .keep-light, .keep-light *) {
+      color: var(--theme-label);
+    }
+    & :where(.hover\:text-slate-900, .hover\:text-slate-800, .hover\:text-gray-900, .hover\:text-slate-700):hover:not([class*="dark:"], .keep-light, .keep-light *),
+    & :where(.group:hover .group-hover\:text-slate-900):not([class*="dark:"], .keep-light, .keep-light *) {
+      color: var(--theme-text-strong);
+    }
+    /* Acentos de texto oscuros: se aclaran para que se lean sobre fondo oscuro. */
+    & :where(.text-\[\#0891b2\], .text-cyan-700, .text-teal-700, .text-cyan-600, .text-teal-600):not([class*="dark:"], .keep-light, .keep-light *) { color: var(--theme-accent-text); }
+    & :where(.text-red-700, .text-red-800, .text-red-600, .text-rose-700):not([class*="dark:"], .keep-light, .keep-light *) { color: #fca5a5; }
+    & :where(.text-amber-700, .text-amber-800, .text-yellow-700, .text-orange-700):not([class*="dark:"], .keep-light, .keep-light *) { color: #fcd34d; }
+    & :where(.text-emerald-700, .text-emerald-800, .text-green-700, .text-green-800):not([class*="dark:"], .keep-light, .keep-light *) { color: #6ee7b7; }
+    & :where(.text-blue-700, .text-blue-800, .text-indigo-700, .text-sky-700):not([class*="dark:"], .keep-light, .keep-light *) { color: #93c5fd; }
+    & :where(.text-violet-700, .text-purple-700, .text-fuchsia-700):not([class*="dark:"], .keep-light, .keep-light *) { color: #d8b4fe; }
+
+    /* ── Bordes ──────────────────────────────────────────────────────────── */
+    & :where(.border-slate-100, .border-slate-200, .border-slate-300, .border-gray-100, .border-gray-200, .border-gray-300, .border-\[\#e2e8f0\], .border-\[\#e5e7eb\]):not([class*="dark:"], .keep-light, .keep-light *) {
+      border-color: var(--theme-border);
+    }
+    & :where(.divide-slate-100, .divide-slate-200, .divide-gray-100, .divide-gray-200):not([class*="dark:"], .keep-light, .keep-light *) > :not(:last-child) {
+      border-color: var(--theme-border);
+    }
+    & :where(.hover\:border-slate-300, .hover\:border-slate-400, .hover\:border-gray-300):hover:not([class*="dark:"], .keep-light, .keep-light *) {
+      border-color: var(--theme-input-border);
+    }
+
+    /* ── Campos de formulario ────────────────────────────────────────────── */
+    & :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea):not([class*="dark:"], .keep-light, .keep-light *) {
+      background-color: var(--theme-input-bg);
+      color: var(--theme-text-strong);
+      border-color: var(--theme-input-border);
+    }
+    & :where(input, textarea):not(.keep-light *)::placeholder {
+      color: var(--theme-placeholder);
+    }
+    & :where(option, optgroup) {
+      background-color: var(--theme-bg-elev);
+      color: var(--theme-text-strong);
+    }
+
+    /* Scrollbars acordes al tema. */
+    & :where(*) {
+      scrollbar-color: var(--theme-input-border) transparent;
+    }
+  }
+}
+
+/* ── Estilos en línea (style={{ ... }}) ────────────────────────────────────
+   Se compara el atributo `style` serializado por el navegador. `color:` se
+   ancla al inicio o tras "; " para no confundirlo con background-color. */
+:where([data-theme="dark"], [data-theme="midnight"]) :not(.keep-light, .keep-light *) {
+  /* Fondos blancos */
+  &[style*="background: rgb(255, 255, 255)"],
+  &[style*="background-color: rgb(255, 255, 255)"] {
+    background: var(--theme-bg-elev) !important;
+  }
+  /* Grises muy claros */
+  &[style*="background: rgb(248, 250, 252)"], &[style*="background-color: rgb(248, 250, 252)"],
+  &[style*="background: rgb(250, 250, 250)"], &[style*="background-color: rgb(250, 250, 250)"],
+  &[style*="background: rgb(249, 250, 251)"], &[style*="background-color: rgb(249, 250, 251)"],
+  &[style*="background: rgb(250, 251, 252)"], &[style*="background-color: rgb(250, 251, 252)"],
+  &[style*="background: rgb(240, 244, 248)"], &[style*="background-color: rgb(240, 244, 248)"] {
+    background: var(--theme-bg-elev-2) !important;
+  }
+  &[style*="background: rgb(241, 245, 249)"], &[style*="background-color: rgb(241, 245, 249)"],
+  &[style*="background: rgb(243, 244, 246)"], &[style*="background-color: rgb(243, 244, 246)"] {
+    background: var(--theme-bg-hover) !important;
+  }
+  /* Tintes suaves */
+  &[style*="background: rgb(240, 253, 244)"], &[style*="background-color: rgb(240, 253, 244)"],
+  &[style*="background: rgb(240, 253, 250)"], &[style*="background-color: rgb(240, 253, 250)"] {
+    background: rgb(0 194 168 / 0.14) !important;
+  }
+  &[style*="background: rgb(254, 242, 242)"], &[style*="background-color: rgb(254, 242, 242)"],
+  &[style*="background: rgb(254, 226, 226)"], &[style*="background-color: rgb(254, 226, 226)"] {
+    background: rgb(239 68 68 / 0.15) !important;
+  }
+  &[style*="background: rgb(255, 251, 235)"], &[style*="background-color: rgb(255, 251, 235)"],
+  &[style*="background: rgb(254, 243, 199)"], &[style*="background-color: rgb(254, 243, 199)"] {
+    background: rgb(245 158 11 / 0.15) !important;
+  }
+
+  /* Texto oscuro → claro */
+  &[style^="color: rgb(17, 24, 39)"], &[style*="; color: rgb(17, 24, 39)"],
+  &[style^="color: rgb(15, 23, 42)"], &[style*="; color: rgb(15, 23, 42)"],
+  &[style^="color: rgb(31, 41, 55)"], &[style*="; color: rgb(31, 41, 55)"],
+  &[style^="color: rgb(30, 41, 59)"], &[style*="; color: rgb(30, 41, 59)"] {
+    color: var(--theme-text-strong) !important;
+  }
+  &[style^="color: rgb(55, 65, 81)"], &[style*="; color: rgb(55, 65, 81)"],
+  &[style^="color: rgb(51, 65, 85)"], &[style*="; color: rgb(51, 65, 85)"],
+  &[style^="color: rgb(71, 85, 105)"], &[style*="; color: rgb(71, 85, 105)"],
+  &[style^="color: rgb(75, 85, 99)"], &[style*="; color: rgb(75, 85, 99)"] {
+    color: var(--theme-text) !important;
+  }
+  &[style^="color: rgb(107, 114, 128)"], &[style*="; color: rgb(107, 114, 128)"],
+  &[style^="color: rgb(100, 116, 139)"], &[style*="; color: rgb(100, 116, 139)"] {
+    color: var(--theme-text-muted) !important;
+  }
+  &[style^="color: rgb(156, 163, 175)"], &[style*="; color: rgb(156, 163, 175)"],
+  &[style^="color: rgb(148, 163, 184)"], &[style*="; color: rgb(148, 163, 184)"] {
+    color: var(--theme-label) !important;
+  }
+  &[style^="color: rgb(8, 145, 178)"], &[style*="; color: rgb(8, 145, 178)"] {
+    color: var(--theme-accent-text) !important;
+  }
+
+  /* Bordes claros */
+  &[style*="rgb(226, 232, 240)"],
+  &[style*="rgb(229, 231, 235)"],
+  &[style*="rgb(226, 230, 236)"],
+  &[style*="rgb(241, 245, 249)"][style*="border"],
+  &[style*="rgb(203, 213, 225)"][style*="border"] {
+    border-color: var(--theme-border) !important;
+  }
+}

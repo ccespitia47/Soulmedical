@@ -63,7 +63,7 @@ export default function ConsentRecordViewModal({ record, onClose }: Props) {
           )}
           {html && (
             <div
-              className="overflow-x-auto rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-700"
+              className="keep-light overflow-x-auto rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-700"
               // El HTML lo genera `buildConsentPdf` (mismo motor que arma el PDF
               // adjunto de los correos); igual se sanitiza antes de inyectarlo.
               dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }}

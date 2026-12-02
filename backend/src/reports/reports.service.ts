@@ -17,14 +17,22 @@ import {
   AdminActionTargetType,
   AdminActionType,
 } from '../admin-audit/admin-action.entity';
+import { selectReportFields, type ReportWidget } from './report-columns';
+import { buildReportColumns, reportRowCount } from './report-rows';
+import { ActivityReportService } from '../submissions/activity-report.service';
 import {
-  buildReportColumns,
-  countSubformEntries,
-  getSubformInnerFields,
-  type ReportWidget,
-} from './report-columns';
+  hasFilters,
+  matchesSubmissionFilters,
+  type SubmissionFilters,
+} from './submission-filters';
 
 type Widget = ReportWidget;
+type SubmissionRow = {
+  _id?: unknown;
+  data?: unknown;
+  submittedAt?: Date | null;
+  submittedById?: number | null;
+};
 
 const SUBMISSIONS_BATCH = 500;
 
@@ -39,12 +47,15 @@ export class ReportsService {
     private readonly emailService: EmailService,
     private readonly secureDownloads: SecureDownloadsService,
     private readonly auditService: AdminAuditService,
+    private readonly activityReport: ActivityReportService,
   ) {}
 
   async exportSubmissionsAndEmail(
     userId: number,
     formId: string,
     fieldIds: string[],
+    // Mismos filtros de la tabla de registros (fechas y texto/ID).
+    filters: SubmissionFilters = {},
   ): Promise<{ success: boolean; message: string; recipients: number }> {
     const user = await this.usersService.findById(userId);
     if (!user) throw new NotFoundException('Usuario no encontrado');
@@ -63,10 +74,8 @@ export class ReportsService {
     const schema = (form.schema as { widgets?: Widget[] } | undefined) ?? {};
     const widgets: Widget[] = Array.isArray(schema.widgets) ? schema.widgets : [];
 
-    const requestedSet = new Set(fieldIds);
-    const orderedFields = widgets.filter(
-      (w) => w?.id && w.label && requestedSet.has(w.id),
-    );
+    // Ids de widget o `subformId::fieldId` (campos sueltos de un subformulario).
+    const orderedFields = selectReportFields(widgets, fieldIds);
     if (orderedFields.length === 0) {
       throw new BadRequestException(
         'Debes seleccionar al menos un campo para exportar.',
@@ -74,7 +83,13 @@ export class ReportsService {
     }
 
     // 1) Excel en claro con exceljs
-    const xlsxBuffer = await this.buildXlsxBuffer(form.name, formId, orderedFields);
+    const xlsxBuffer = await this.buildXlsxBuffer(
+      form.name,
+      formId,
+      orderedFields,
+      undefined,
+      filters,
+    );
 
     // 2) Cifrado OOXML AES-256 con la contraseña del usuario (documento)
     const encryptedBuffer = await encryptXlsxOoxml(
@@ -108,6 +123,7 @@ export class ReportsService {
       targetName: form.name,
       metadata: {
         fieldCount: orderedFields.length,
+        ...(hasFilters(filters) ? { filters } : {}),
         tokenId: token,
         expiresAt,
       },
@@ -162,13 +178,7 @@ export class ReportsService {
     const widgets: Widget[] = Array.isArray(schema.widgets) ? schema.widgets : [];
 
     // Sin fieldIds → todas las columnas con label. Con fieldIds → las pedidas.
-    const requestedSet = new Set(fieldIds);
-    const orderedFields = widgets.filter(
-      (w) =>
-        w?.id &&
-        w.label &&
-        (requestedSet.size === 0 || requestedSet.has(w.id)),
-    );
+    const orderedFields = selectReportFields(widgets, fieldIds, true);
     if (orderedFields.length === 0) {
       throw new BadRequestException('El formulario no tiene campos para exportar.');
     }
@@ -231,7 +241,15 @@ export class ReportsService {
   private async *iterSubmissions(
     formId: string,
     taskId?: string,
+    filters: SubmissionFilters = {},
   ): AsyncGenerator<Array<{ data?: unknown }>> {
+    if (hasFilters(filters)) {
+      for await (const batch of this.iterSubmissions(formId, taskId)) {
+        const kept = batch.filter((s) => matchesSubmissionFilters(s, filters));
+        if (kept.length) yield kept;
+      }
+      return;
+    }
     if (taskId) {
       const docs = await this.submissionsService.findByTaskId(taskId);
       if (docs.length) yield docs as Array<{ data?: unknown }>;
@@ -258,24 +276,23 @@ export class ReportsService {
     formId: string,
     fields: Widget[],
     taskId?: string,
+    filters: SubmissionFilters = {},
   ): Promise<Buffer> {
     const workbook = new ExcelJS.Workbook();
     workbook.creator = 'SoulForms';
     workbook.created = new Date();
     const ws = workbook.addWorksheet('Envios');
 
-    // Los subformularios se despliegan en columnas: cada campo interno se
-    // convierte en su propia columna. Como un envío puede tener varias
-    // entradas, primero recorremos las submissions para saber el máximo de
-    // entradas por subformulario y así generar las columnas necesarias.
-    const subformFields = fields.filter(
-      (f) => f.type === 'subform' && getSubformInnerFields(f).length > 0,
+    // Formato "una fila por entrada" (ver report-rows.ts). Antes de escribir:
+    // nombres de quien envió (columna Usuario) y, en Planeación /
+    // Cumplimiento, texto de las actividades y estado de las planeadas.
+    const userNames = await this.userNamesOf(this.iterSubmissions(formId, taskId, filters));
+    const activities = await this.activityReport.buildContext(
+      formId,
+      fields,
+      this.iterSubmissions(formId, taskId, filters),
     );
-    const maxEntriesByWidget = subformFields.length
-      ? await this.computeMaxSubformEntries(formId, subformFields, taskId)
-      : {};
-
-    const columns = buildReportColumns(fields, maxEntriesByWidget);
+    const columns = buildReportColumns(fields, activities);
 
     ws.columns = columns.map((c) => ({
       header: c.header,
@@ -301,18 +318,25 @@ export class ReportsService {
     // iteramos esas celdas por fila en vez de mapear todas.
     const wrapKeys = columns.filter((c) => c.wrapText).map((c) => c.key);
 
-    for await (const batch of this.iterSubmissions(formId, taskId)) {
-      for (const sub of batch) {
+    for await (const batch of this.iterSubmissions(formId, taskId, filters)) {
+      for (const sub of batch as SubmissionRow[]) {
         const data = sub.data as Record<string, unknown> | undefined;
-        const row: Record<string, unknown> = {};
-        for (const col of columns) {
-          row[col.key] = col.value(data);
-        }
-        const excelRow = ws.addRow(row);
-        // Aplicar wrapText a las celdas de widgets textarea para que
-        // los \n se pinten como saltos reales dentro de la celda.
-        for (const key of wrapKeys) {
-          excelRow.getCell(key).alignment = { wrapText: true, vertical: 'top' };
+        const base = {
+          id: String(sub._id ?? ''),
+          data,
+          submittedAt: sub.submittedAt ?? null,
+          userName: sub.submittedById ? userNames.get(Number(sub.submittedById)) : undefined,
+        };
+        const rows = reportRowCount(fields, data);
+        for (let i = 0; i < rows; i++) {
+          const row: Record<string, unknown> = {};
+          for (const col of columns) row[col.key] = col.value({ ...base, row: i });
+          const excelRow = ws.addRow(row);
+          // Aplicar wrapText a las celdas de widgets textarea para que
+          // los \n se pinten como saltos reales dentro de la celda.
+          for (const key of wrapKeys) {
+            excelRow.getCell(key).alignment = { wrapText: true, vertical: 'top' };
+          }
         }
       }
     }
@@ -325,29 +349,18 @@ export class ReportsService {
     return Buffer.from(arr as ArrayBuffer);
   }
 
-  /**
-   * Primera pasada sobre las submissions: calcula, por cada subformulario, el
-   * número máximo de entradas registrado para saber cuántas columnas generar.
-   */
-  private async computeMaxSubformEntries(
-    formId: string,
-    subformFields: Widget[],
-    taskId?: string,
-  ): Promise<Record<string, number>> {
-    const max: Record<string, number> = {};
-    for (const f of subformFields) max[f.id] = 0;
-
-    for await (const batch of this.iterSubmissions(formId, taskId)) {
-      for (const sub of batch) {
-        const data = sub.data as Record<string, unknown> | undefined;
-        for (const f of subformFields) {
-          const n = countSubformEntries(data?.[f.id]);
-          if (n > max[f.id]) max[f.id] = n;
-        }
+  /** Nombre de quienes enviaron (columna Usuario), en una pasada. */
+  private async userNamesOf(
+    batches: AsyncIterable<Array<{ data?: unknown }>>,
+  ): Promise<Map<number, string>> {
+    const ids = new Set<number>();
+    for await (const batch of batches) {
+      for (const sub of batch as SubmissionRow[]) {
+        if (sub.submittedById) ids.add(Number(sub.submittedById));
       }
     }
-
-    return max;
+    const users = await this.usersService.findByIds([...ids]);
+    return new Map(Object.entries(users).map(([id, u]) => [Number(id), u.name || u.email]));
   }
 
   private sanitizeFilename(name: string): string {

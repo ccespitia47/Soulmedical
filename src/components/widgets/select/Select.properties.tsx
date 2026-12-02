@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import type { WidgetPropertiesProps } from "../../../types/widget.types";
+import MultiSelectMenu from "../../common/MultiSelectMenu";
 
 /**
  * Panel de propiedades del widget "Desplegable" (Select). Expone:
@@ -298,28 +299,13 @@ export default function SelectProperties({ widget, updateWidget }: WidgetPropert
       <div style={{ marginBottom: 14 }}>
         <label style={labelStyle}>Valor predeterminado</label>
         {multiple ? (
-          <select
-            multiple
-            value={Array.isArray(defaultValue) ? defaultValue : []}
-            onChange={(e) => {
-              const picked = Array.from(e.target.selectedOptions).map(
-                (o) => o.value,
-              );
-              patchConfig({ defaultValue: picked });
-            }}
-            style={{
-              ...inputStyle,
-              minHeight: 80,
-              padding: "6px 8px",
-              backgroundColor: "#fff",
-            }}
-          >
-            {options.map((o) => (
-              <option key={o} value={o}>
-                {o}
-              </option>
-            ))}
-          </select>
+          <MultiSelectMenu
+            values={Array.isArray(defaultValue) ? defaultValue : []}
+            onChange={(picked) => patchConfig({ defaultValue: picked })}
+            options={options}
+            placeholder="— Sin valor —"
+            ariaLabel="Valor predeterminado"
+          />
         ) : (
           <select
             value={typeof defaultValue === "string" ? defaultValue : ""}

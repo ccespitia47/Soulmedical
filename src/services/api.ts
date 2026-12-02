@@ -668,10 +668,15 @@ export type SubmissionsPage = {
  * el backend lo cifra en un ZIP AES-256 (password = numero de documento
  * del usuario logueado) y lo envía por correo. Devuelve un mensaje.
  */
-export async function requestReportByEmailApi(formId: string, fieldIds: string[]) {
+/** Excel (por correo) con los campos elegidos y los filtros de la tabla de registros. */
+export async function requestReportByEmailApi(
+  formId: string,
+  fieldIds: string[],
+  filters: { from?: string; to?: string; q?: string } = {},
+) {
   return request<{ success: boolean; message: string; recipients: number }>(
     `/forms/${formId}/submissions/export-email`,
-    { method: 'POST', body: JSON.stringify({ fieldIds }) },
+    { method: 'POST', body: JSON.stringify({ fieldIds, ...filters }) },
   );
 }
 
