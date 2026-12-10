@@ -4,6 +4,8 @@ import { widgetRegistry } from "../components/widgets/registry";
 import { normalizeWidgets } from "../utils/normalizeWidgets";
 import { ShareSearchContext } from "../components/widgets/search/shareSearchContext";
 import { evaluateRules, extractRowsFromValues } from "../utils/formRules";
+import { readFormValues, sameValues } from "../utils/formValues";
+import { hiddenKey, useFormValuesSync } from "../hooks/useFormValuesSync";
 import type { WidgetInstance, FormRule } from "../types/widget.types";
 import QuizReviewModal from "../components/form/QuizReviewModal";
 import { computeQuizReview } from "../lib/quizReview";
@@ -21,7 +23,7 @@ type ShareData = {
   formName: string;
   widgets: WidgetInstance[];
   rules: FormRule[];
-  prefilledData: Record<string, string>;
+  prefilledData?: Record<string, string>;
 };
 
 type State =
@@ -66,6 +68,14 @@ export default function TaskSharePage() {
     [rules, fieldValues],
   );
 
+  // Valores prellenados, predeterminados y campos recién mostrados por una
+  // regla: se leen sin esperar a que el usuario toque un campo.
+  useFormValuesSync(
+    formRef,
+    (next) => setFieldValues((prev) => (sameValues(prev, next) ? prev : next)),
+    `${state.kind}|${hiddenKey(hiddenIds)}`,
+  );
+
   const handleFormChange = () => {
     if (state.kind !== "ready" || !formRef.current) return;
     // Postergamos 1 frame: los hidden inputs derivados (calc __result,
@@ -75,15 +85,7 @@ export default function TaskSharePage() {
     const form = formRef.current;
     requestAnimationFrame(() => {
       if (!form.isConnected) return;
-      const fd = new FormData(form);
-      const next: Record<string, string> = {};
-      state.data.widgets.forEach((w) => {
-        next[w.id] = collectFieldValue(fd, w.id);
-      });
-      fd.forEach((v, k) => {
-        if (!(k in next)) next[k] = typeof v === "string" ? v : "";
-      });
-      setFieldValues(next);
+      setFieldValues(readFormValues(form));
     });
   };
 
@@ -237,7 +239,7 @@ export default function TaskSharePage() {
                   ...widget,
                   config: {
                     ...widget.config,
-                    defaultValue: data.prefilledData[widget.id] ?? widget.config?.defaultValue,
+                    defaultValue: data.prefilledData?.[widget.id] ?? widget.config?.defaultValue,
                   },
                 };
                 return (

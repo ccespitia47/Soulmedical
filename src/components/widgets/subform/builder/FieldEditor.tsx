@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { QuizOption, SubformField } from "../subform.types";
 import { resolveQuizOptions } from "../subform.types";
 import Icon from "../../../common/Icon";
+import MultiSelectMenu from "../../../common/MultiSelectMenu";
 import SubformFieldTypeSelect from "./SubformFieldTypeSelect";
 import { deleteFormAsset, uploadFormAsset } from "../../../../services/formAssets";
 import { COUNTRIES } from "../../../../lib/countries";
@@ -702,6 +703,17 @@ export default function FieldEditor({
               onChange={(e) => onUpdate(field.id, { maxDate: e.target.value })}
             />
           </div>
+          <label className="col-span-3 flex cursor-pointer items-center gap-2.5 text-[13px] text-slate-700">
+            <input
+              type="checkbox"
+              checked={field.defaultToday ?? false}
+              onChange={(e) =>
+                onUpdate(field.id, { defaultToday: e.target.checked })
+              }
+              className="h-4 w-4 accent-[#00c2a8]"
+            />
+            <span>Usar la fecha de hoy por defecto</span>
+          </label>
         </div>
       )}
 
@@ -1274,20 +1286,37 @@ export default function FieldEditor({
         <>
           <div className="mb-[18px]">
             <label className={SUBFORM_LABEL_CLASS}>Valor predeterminado</label>
-            <select
-              className={SUBFORM_INPUT_CLASS}
-              value={field.defaultValue || ""}
-              onChange={(e) =>
-                onUpdate(field.id, { defaultValue: e.target.value })
-              }
-            >
-              <option value="">— Sin valor —</option>
-              {(field.options || []).map((o) => (
-                <option key={o} value={o}>
-                  {o}
-                </option>
-              ))}
-            </select>
+            {field.multiple ? (
+              // Varias opciones: se guardan separadas por coma, como el valor
+              // que produce el desplegable múltiple al llenar la entrada.
+              <MultiSelectMenu
+                values={(field.defaultValue || "")
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean)}
+                onChange={(picked) =>
+                  onUpdate(field.id, { defaultValue: picked.join(",") })
+                }
+                options={field.options || []}
+                placeholder="— Sin valor —"
+                ariaLabel="Valor predeterminado"
+              />
+            ) : (
+              <select
+                className={SUBFORM_INPUT_CLASS}
+                value={field.defaultValue || ""}
+                onChange={(e) =>
+                  onUpdate(field.id, { defaultValue: e.target.value })
+                }
+              >
+                <option value="">— Sin valor —</option>
+                {(field.options || []).map((o) => (
+                  <option key={o} value={o}>
+                    {o}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
           <label className="mb-2 flex cursor-pointer items-center gap-2.5 text-[13px] text-slate-700">
             <input

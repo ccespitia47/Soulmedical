@@ -93,6 +93,42 @@ export default function SelectRender({ widget, hiddenWidgetIds }: WidgetRenderPr
     }
   }, [selected, rememberEntry, multiple, widget.id]);
 
+  // Cuando las reglas cambian las opciones visibles:
+  //  - se suelta la selección que quedó oculta (si no, se enviaba un valor
+  //    que el usuario ya no ve);
+  //  - si las reglas dejan una sola opción, se autocompleta.
+  const visibleKey = visibleRawOptions.join("\u0001");
+  useEffect(() => {
+    setSelected((prev) => {
+      const kept = prev.filter((v) => visibleRawOptions.includes(v));
+      const narrowedToOne =
+        visibleRawOptions.length === 1 && rawOptions.length > 1;
+      const next = kept.length === 0 && narrowedToOne ? [visibleRawOptions[0]] : kept;
+      return next.length === prev.length && next.every((v, i) => v === prev[i])
+        ? prev
+        : next;
+    });
+    // visibleKey resume visibleRawOptions/rawOptions (arrays nuevos en cada render).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visibleKey]);
+
+  // Las páginas recalculan las reglas (y guardan el borrador) en el onChange
+  // del <form>. El menú con casillas no es un control nativo y no emite ese
+  // evento; además los hidden se actualizan después del re-render. Por eso se
+  // avisa aquí, ya con el valor nuevo en el DOM. El aviso sale de un input de
+  // texto oculto y sin `name` (React no emite onChange para type="hidden").
+  const notifyRef = useRef<HTMLInputElement>(null);
+  const lastNotified = useRef(selected);
+  useEffect(() => {
+    if (lastNotified.current === selected) return;
+    lastNotified.current = selected;
+    const input = notifyRef.current;
+    if (!input) return;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    setter?.call(input, JSON.stringify(selected));
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }, [selected]);
+
   const labelEl = (
     <label
       style={{
@@ -111,14 +147,18 @@ export default function SelectRender({ widget, hiddenWidgetIds }: WidgetRenderPr
 
   // Hidden inputs para que FormData externo recoja los valores. En multi,
   // emitimos uno por valor (getAll(name) devuelve array). En single, uno.
-  const hiddenInputs =
-    selected.length === 0 ? (
-      <input type="hidden" name={widget.id} value="" />
-    ) : (
-      selected.map((v, i) => (
-        <input key={`${v}-${i}`} type="hidden" name={widget.id} value={v} />
-      ))
-    );
+  const hiddenInputs = (
+    <>
+      {selected.length === 0 ? (
+        <input type="hidden" name={widget.id} value="" />
+      ) : (
+        selected.map((v, i) => (
+          <input key={`${v}-${i}`} type="hidden" name={widget.id} value={v} />
+        ))
+      )}
+      <input ref={notifyRef} type="text" hidden tabIndex={-1} aria-hidden="true" />
+    </>
+  );
 
   // ── Modo EXPANDIDO: radios (single) o checkboxes (multi) ────────────────
   if (expand) {

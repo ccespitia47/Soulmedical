@@ -4,6 +4,8 @@ import { useFolderStore } from "../store/useFolderStore";
 import { useAuthStore } from "../store/useAuthStore";
 import { notifyFormSubmission, type EmailAttachment } from "../services/emailService";
 import { evaluateRules, extractRowsFromValues } from "../utils/formRules";
+import { readFormValues, sameValues } from "../utils/formValues";
+import { hiddenKey, useFormValuesSync } from "../hooks/useFormValuesSync";
 import { htmlToPdfBase64 } from "../utils/pdfExporter";
 import { fetchRenderedPdfFile } from "../services/pdfPreview";
 import { fetchRenderedPdf } from "../services/excelPreview";
@@ -82,22 +84,40 @@ export default function FormPage({
     });
   }, [currentUser?.id, folderId, formId]);
 
-  const handleFormChange = () => {
-    if (!formRef.current) return;
-    const fd = new FormData(formRef.current);
+  // Valores que ven las reglas y el borrador: uno por widget (los de varias
+  // casillas llegan unidos por coma) más la fila del buscador.
+  const pickValues = (all: Record<string, string>) => {
     const values: Record<string, string> = {};
     widgets.forEach((w) => {
-      values[w.id] = String(fd.get(w.id) ?? "");
+      values[w.id] = all[w.id] ?? "";
       // Widgets `search` emiten también `${id}__row` con la fila completa
       // seleccionada (JSON). Lo necesitan las reglas con columna (ej.
       // "Id Paciente.nombres es Margarita") y la validación de destinatarios
       // tipo field+column. Sin esta clave en fieldValues, extractRowsFromValues
       // devuelve {} y las condiciones por columna siempre fallan.
       if (w.type === "search") {
-        const row = fd.get(`${w.id}__row`);
-        if (typeof row === "string" && row) values[`${w.id}__row`] = row;
+        const row = all[`${w.id}__row`];
+        if (row) values[`${w.id}__row`] = row;
       }
     });
+    return values;
+  };
+
+  // Lectura sin que el usuario toque nada (valores predeterminados, campos
+  // que una regla acaba de mostrar). No guarda borrador: abrir un formulario
+  // no debe crear uno.
+  useFormValuesSync(
+    formRef,
+    (all) => {
+      const next = pickValues(all);
+      setFieldValues((prev) => (sameValues(prev, next) ? prev : next));
+    },
+    `${formKey}|${widgets.length}|${hiddenKey(hiddenWidgetIds)}`,
+  );
+
+  const handleFormChange = () => {
+    if (!formRef.current) return;
+    const values = pickValues(readFormValues(formRef.current));
     setFieldValues(values);
 
     if (currentUser?.id) {

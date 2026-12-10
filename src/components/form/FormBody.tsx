@@ -2,6 +2,7 @@ import { forwardRef, useCallback, useState } from "react";
 import { widgetRegistry } from "../widgets/registry";
 import Icon from "../common/Icon";
 import type { WidgetInstance } from "../../types/widget.types";
+import { reportVisibleValidity } from "../../utils/formValues";
 
 type FormBodyProps = {
   formName: string;
@@ -64,7 +65,20 @@ const FormBody = forwardRef<HTMLFormElement, FormBodyProps>(function FormBody(
               </p>
             </div>
           ) : (
-            <form ref={ref} onSubmit={onSubmit} onChange={handleFormChange}>
+            <form
+              ref={ref}
+              noValidate
+              onSubmit={(e) => {
+                // Validación del navegador solo sobre campos visibles: un
+                // obligatorio oculto por una regla no debe bloquear el envío.
+                if (!reportVisibleValidity(e.currentTarget)) {
+                  e.preventDefault();
+                  return;
+                }
+                onSubmit(e);
+              }}
+              onChange={handleFormChange}
+            >
               <div className="flex flex-col gap-[18px]">
                 {widgets.map((widget) => {
                   const RenderComponent = widgetRegistry[widget.type]?.render;
@@ -76,6 +90,7 @@ const FormBody = forwardRef<HTMLFormElement, FormBodyProps>(function FormBody(
                     // necesiten (HTML largo, textos extensos) sin recortarse.
                     <div
                       key={widget.id}
+                      data-rule-hidden={isHidden || undefined}
                       className="grid overflow-hidden rounded-xl bg-gray-50 transition-all duration-200 focus-within:bg-white focus-within:shadow-[inset_0_0_0_1.5px_#00c2a8,0_6px_18px_-10px_rgba(8,145,178,0.5)]"
                       style={{
                         gridTemplateRows: isHidden ? "0fr" : "1fr",

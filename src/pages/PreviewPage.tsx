@@ -6,6 +6,8 @@ import QuizReviewModal from "../components/form/QuizReviewModal";
 import Icon from "../components/common/Icon";
 import { computeQuizReview } from "../lib/quizReview";
 import { evaluateRules, extractRowsFromValues } from "../utils/formRules";
+import { readFormValues, reportVisibleValidity, sameValues } from "../utils/formValues";
+import { hiddenKey, useFormValuesSync } from "../hooks/useFormValuesSync";
 
 export default function PreviewPage({ onClose }: { onClose: () => void }) {
   const { widgets, currentFormId } = useBuilderStore();
@@ -25,6 +27,13 @@ export default function PreviewPage({ onClose }: { onClose: () => void }) {
     rules,
     fieldValues,
     extractRowsFromValues(fieldValues),
+  );
+
+  // Valores predeterminados y campos recién mostrados por una regla.
+  useFormValuesSync(
+    formRef,
+    (next) => setFieldValues((prev) => (sameValues(prev, next) ? prev : next)),
+    `${widgets.length}|${hiddenKey(hiddenWidgetIds)}`,
   );
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -124,7 +133,15 @@ export default function PreviewPage({ onClose }: { onClose: () => void }) {
             ) : (
               <form
                 ref={formRef}
-                onSubmit={handleSubmit}
+                noValidate
+                onSubmit={(e) => {
+                  // Un obligatorio oculto por una regla no debe bloquear el envío.
+                  if (!reportVisibleValidity(e.currentTarget)) {
+                    e.preventDefault();
+                    return;
+                  }
+                  handleSubmit(e);
+                }}
                 onChange={() => {
                   // Postergamos 1 frame para que React actualice hidden
                   // inputs derivados (calc, quiz_question __points) antes
@@ -133,12 +150,7 @@ export default function PreviewPage({ onClose }: { onClose: () => void }) {
                   if (!form) return;
                   requestAnimationFrame(() => {
                     if (!form.isConnected) return;
-                    const fd = new FormData(form);
-                    const values: Record<string, string> = {};
-                    fd.forEach((v, k) => {
-                      values[k] = typeof v === "string" ? v : "";
-                    });
-                    setFieldValues(values);
+                    setFieldValues(readFormValues(form));
                   });
                 }}
               >
@@ -151,7 +163,7 @@ export default function PreviewPage({ onClose }: { onClose: () => void }) {
                     return (
                       // grid-template-rows 1fr/0fr colapsa sin tope de altura:
                       // el contenido largo (HTML, textos extensos) se ve completo.
-                      <div key={widget.id} className="sf-pv-field" style={{
+                      <div key={widget.id} className="sf-pv-field" data-rule-hidden={isHidden || undefined} style={{
                         display: "grid",
                         gridTemplateRows: isHidden ? "0fr" : "1fr",
                         overflow: "hidden",

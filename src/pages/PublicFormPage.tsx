@@ -3,6 +3,8 @@ import { useParams } from "react-router-dom";
 import { widgetRegistry } from "../components/widgets/registry";
 import { normalizeWidgets } from "../utils/normalizeWidgets";
 import { evaluateRules, extractRowsFromValues } from "../utils/formRules";
+import { readFormValues, sameValues } from "../utils/formValues";
+import { hiddenKey, useFormValuesSync } from "../hooks/useFormValuesSync";
 import type { FormRule, WidgetInstance } from "../types/widget.types";
 import QuizReviewModal from "../components/form/QuizReviewModal";
 import { computeQuizReview } from "../lib/quizReview";
@@ -214,14 +216,16 @@ export default function PublicFormPage() {
     const form = e.currentTarget;
     requestAnimationFrame(() => {
       if (!form.isConnected) return;
-      const fd = new FormData(form);
-      const next: Record<string, string> = {};
-      fd.forEach((v, k) => {
-        next[k] = typeof v === "string" ? v : "";
-      });
-      setFieldValues(next);
+      setFieldValues(readFormValues(form));
     });
   };
+
+  // Valores predeterminados y campos recién mostrados por una regla.
+  useFormValuesSync(
+    formRef,
+    (next) => setFieldValues((prev) => (sameValues(prev, next) ? prev : next)),
+    `${resetKey}|${form?.widgets.length ?? 0}|${hiddenKey(hiddenIds)}`,
+  );
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();

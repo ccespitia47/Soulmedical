@@ -258,6 +258,8 @@ export type SubformField = {
   minDate?: string;
   /** date: fecha máxima permitida (YYYY-MM-DD). */
   maxDate?: string;
+  /** date: si está vacío al abrir la entrada, usa la fecha de hoy (local). */
+  defaultToday?: boolean;
 
   // ── idDocument ───────────────────────────────────────────────────────
   /** idDocument: países habilitados (códigos ISO). Si está vacío = solo CO. */

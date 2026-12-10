@@ -8,6 +8,9 @@ import {
 } from "../../../../services/submissionUploads";
 import { COUNTRIES } from "../../../../lib/countries";
 import Icon from "../../../common/Icon";
+import MultiSelectMenu from "../../../common/MultiSelectMenu";
+import { todayLocalIso } from "../../date/today";
+import PhotoCapture from "./PhotoCapture";
 import { searchGoogleSheets } from "../../search/sources/googleSheets";
 import { searchExcelWeb } from "../../search/sources/excelWeb";
 import type { SearchWidgetConfig } from "../../search/search.types";
@@ -703,28 +706,20 @@ function SelectInput({
     );
   }
 
+  // Campo con flecha que abre casillas (igual que el desplegable del
+  // formulario); el <select multiple> nativo se ve como una caja gris.
   if (multiple) {
-    const selected = parseMulti(value);
     return (
-      <select
-        name={field.id}
-        required={field.required}
-        multiple
-        value={selected}
-        onChange={(e) => {
-          const picked = Array.from(e.target.selectedOptions).map(
-            (o) => o.value,
-          );
-          onChange(picked.join(","));
-        }}
-        className={`${INPUT_BASE} min-h-[80px] cursor-pointer`}
-      >
-        {options.map((opt) => (
-          <option key={opt} value={opt}>
-            {opt}
-          </option>
-        ))}
-      </select>
+      <>
+        <input type="hidden" name={field.id} value={value} />
+        <MultiSelectMenu
+          values={parseMulti(value)}
+          onChange={(picked) => onChange(picked.join(","))}
+          options={options}
+          placeholder={field.placeholder || "Selecciona una o varias opciones"}
+          ariaLabel={field.label}
+        />
+      </>
     );
   }
 
@@ -1283,7 +1278,12 @@ function DateInput({
   value: string;
   onChange: (v: string) => void;
 }) {
-  useDefaultSeed(value, field.defaultValue, onChange);
+  // Un valor predeterminado fijo manda sobre "hoy por defecto".
+  useDefaultSeed(
+    value,
+    field.defaultValue || (field.defaultToday ? todayLocalIso() : undefined),
+    onChange,
+  );
   return (
     <input
       type="date"
@@ -1514,6 +1514,8 @@ function SignaturePad({
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawing = useRef(false);
+  // Solo se guarda la firma si se trazó algo (un clic suelto no es firma).
+  const drew = useRef(false);
   const last = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -1541,6 +1543,7 @@ function SignaturePad({
 
   const start = (e: React.PointerEvent) => {
     drawing.current = true;
+    drew.current = false;
     last.current = point(e);
   };
   const move = (e: React.PointerEvent) => {
@@ -1555,11 +1558,13 @@ function SignaturePad({
     ctx.moveTo(last.current!.x, last.current!.y);
     ctx.lineTo(p.x, p.y);
     ctx.stroke();
+    drew.current = true;
     last.current = p;
   };
   const end = () => {
     if (!drawing.current) return;
     drawing.current = false;
+    if (!drew.current) return;
     const c = canvasRef.current!;
     onChange(c.toDataURL("image/png"));
   };
@@ -1592,82 +1597,6 @@ function SignaturePad({
       >
         Limpiar firma
       </button>
-    </div>
-  );
-}
-
-// ─── PhotoCapture: input file con preview, guarda base64 ─────────────────
-function PhotoCapture({
-  value,
-  onChange,
-  name,
-  allowCamera = true,
-  allowUpload = true,
-  maxSizeMB,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  name: string;
-  allowCamera?: boolean;
-  allowUpload?: boolean;
-  maxSizeMB?: number;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const handle = (f: File | null) => {
-    if (!f) return;
-    setError("");
-    if (maxSizeMB && f.size > maxSizeMB * 1024 * 1024) {
-      setError(`El archivo excede ${maxSizeMB} MB.`);
-      return;
-    }
-    setBusy(true);
-    const reader = new FileReader();
-    reader.onload = () => {
-      onChange(typeof reader.result === "string" ? reader.result : "");
-      setBusy(false);
-    };
-    reader.onerror = () => setBusy(false);
-    reader.readAsDataURL(f);
-  };
-  // Si solo se permite cámara → `capture`. Si solo disco → sin capture.
-  // Si ambos → sin capture (el user elige al tocar el input).
-  const captureAttr = allowCamera && !allowUpload ? "environment" : undefined;
-  if (!allowCamera && !allowUpload) {
-    return (
-      <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 px-3 py-4 text-center text-xs text-slate-400">
-        Este campo no tiene fuentes de captura habilitadas.
-      </div>
-    );
-  }
-  return (
-    <div>
-      <input type="hidden" name={name} value={value} />
-      <input
-        type="file"
-        accept="image/*"
-        capture={captureAttr}
-        onChange={(e) => handle(e.target.files?.[0] ?? null)}
-        className="text-sm"
-      />
-      {busy && <div className="mt-1 text-xs text-slate-500">Cargando…</div>}
-      {error && <div className="mt-1 text-xs text-red-600">⚠️ {error}</div>}
-      {value && (
-        <img
-          src={value}
-          alt="Preview"
-          className="mt-2 max-h-[200px] rounded border border-slate-200 object-contain"
-        />
-      )}
-      {value && (
-        <button
-          type="button"
-          onClick={() => onChange("")}
-          className="mt-1 cursor-pointer rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-600"
-        >
-          Quitar foto
-        </button>
-      )}
     </div>
   );
 }

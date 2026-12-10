@@ -48,4 +48,42 @@ describe("Desplegable múltiple", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("listbox")).toBeNull();
   });
+
+  // Las páginas recalculan las reglas en el onChange del <form>. El menú con
+  // casillas no es un control nativo: sin aviso explícito, las reglas que
+  // dependen del desplegable se quedan con el valor anterior.
+  describe("avisa al formulario para recalcular reglas", () => {
+    const setup = (config: Record<string, unknown>) => {
+      const seen: string[] = [];
+      const w = { ...widget, config } as unknown as WidgetInstance;
+      render(
+        <form onChange={(e) => seen.push(new FormData(e.currentTarget).getAll("w1").join(","))}>
+          <SelectRender widget={w} />
+        </form>,
+      );
+      return seen;
+    };
+
+    it("múltiple: cada casilla y Limpiar llegan con el valor ya actualizado", () => {
+      const seen = setup({ options: ["A", "B", "C"], multiple: true });
+      fireEvent.click(screen.getByRole("button", { name: /Desplegable/ }));
+      fireEvent.click(screen.getByRole("option", { name: "B" }));
+      expect(seen[seen.length - 1]).toBe("B");
+      fireEvent.click(screen.getByRole("option", { name: "A" }));
+      expect(seen[seen.length - 1]).toBe("A,B");
+      fireEvent.click(screen.getByRole("button", { name: "Limpiar" }));
+      expect(seen[seen.length - 1]).toBe("");
+    });
+
+    it("única: el formulario ve la opción recién elegida, no la anterior", () => {
+      const seen = setup({ options: ["A", "B", "C"] });
+      fireEvent.change(screen.getByRole("combobox"), { target: { value: "B" } });
+      expect(seen[seen.length - 1]).toBe("B");
+    });
+
+    it("no avisa al montar con valor predeterminado", () => {
+      const seen = setup({ options: ["A", "B"], multiple: true, defaultValue: ["A"] });
+      expect(seen).toEqual([]);
+    });
+  });
 });

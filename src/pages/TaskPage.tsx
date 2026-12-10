@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { widgetRegistry } from "../components/widgets/registry";
 import { normalizeWidgets } from "../utils/normalizeWidgets";
 import { evaluateRules, extractRowsFromValues } from "../utils/formRules";
+import { readFormValues, sameValues } from "../utils/formValues";
+import { hiddenKey, useFormValuesSync } from "../hooks/useFormValuesSync";
 import { generateExcelHtml } from "../utils/excelToHtml";
 import { htmlToPdfBase64 } from "../utils/pdfExporter";
 import { expandFormData, renderFilename } from "../utils/placeholders";
@@ -32,7 +34,7 @@ type TaskData = {
   formName: string;
   widgets: WidgetInstance[];
   rules?: FormRule[];
-  prefilledData: Record<string, string>;
+  prefilledData?: Record<string, string>;
   stepIndex: number;
   totalSteps: number;
   stepOrder: number;
@@ -186,6 +188,7 @@ export default function TaskPage() {
   const [state, setState] = useState<PageState>("loading");
   const [task, setTask] = useState<TaskData | null>(null);
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
+  const formRef = useRef<HTMLFormElement>(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [missingFields, setMissingFields] = useState<string[]>([]);
@@ -249,6 +252,15 @@ export default function TaskPage() {
     [task?.rules, fieldValues],
   );
 
+  // Valores prellenados por el admin o por pasos anteriores, predeterminados
+  // y campos recién mostrados por una regla: se leen sin esperar a que el
+  // usuario toque un campo.
+  useFormValuesSync(
+    formRef,
+    (next) => setFieldValues((prev) => (sameValues(prev, next) ? prev : next)),
+    `${state}|${task?.stepOrder ?? ""}|${hiddenKey(hiddenIds)}`,
+  );
+
   const visibleWidgets = useMemo(
     () =>
       (task?.widgets ?? []).filter(
@@ -280,12 +292,7 @@ export default function TaskPage() {
     const form = e.currentTarget;
     requestAnimationFrame(() => {
       if (!form.isConnected) return;
-      const fd = new FormData(form);
-      const next: Record<string, string> = {};
-      fd.forEach((v, k) => {
-        next[k] = typeof v === "string" ? v : "";
-      });
-      setFieldValues(next);
+      setFieldValues(readFormValues(form));
     });
   };
 
@@ -581,7 +588,7 @@ export default function TaskPage() {
         </div>
 
         <div className="rounded-b-2xl bg-white px-5 py-7 shadow-[0_4px_20px_rgba(0,0,0,0.08)] sm:px-7">
-          <form onSubmit={handleSubmit} onChange={handleFormChange}>
+          <form ref={formRef} onSubmit={handleSubmit} onChange={handleFormChange}>
             <div className="flex flex-col gap-[18px]">
               {visibleWidgets.length === 0 ? (
                 <p className="text-center text-sm text-gray-400">
@@ -591,7 +598,7 @@ export default function TaskPage() {
                 visibleWidgets.map((widget) => {
                   const RenderComponent = widgetRegistry[widget.type]?.render;
                   if (!RenderComponent) return null;
-                  const fromAdmin = (task.prefilledData[widget.id] ?? "").trim();
+                  const fromAdmin = (task.prefilledData?.[widget.id] ?? "").trim();
                   const fromPrev = (
                     task.previousStepsData?.[widget.id] ?? ""
                   ).trim();

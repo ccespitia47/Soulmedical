@@ -249,7 +249,8 @@ export class TasksController {
       formName: task.formName,
       widgets: task.widgets,
       rules: task.rules ?? [],
-      prefilledData: task.prefilledData,
+      // Mongo omite el objeto vacío: sin esto el front recibe undefined.
+      prefilledData: task.prefilledData ?? {},
       stepIndex,
       totalSteps: task.steps.length,
       stepOrder: step.order,

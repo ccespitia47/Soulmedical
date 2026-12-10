@@ -30,6 +30,13 @@ function resolveFieldValue(
   return values[cond.widgetId] ?? "";
 }
 
+/** Casillas y desplegable múltiple llegan como "A,B": "es igual a B" se
+ *  cumple si B es una de las opciones marcadas, no solo si es la única. */
+function equalsValue(val: string, target: string): boolean {
+  if (val === target) return true;
+  return val.includes(",") && val.split(",").some((v) => v.trim() === target);
+}
+
 function checkCondition(
   cond: FormRule["conditions"][number],
   values: Record<string, string>,
@@ -39,9 +46,9 @@ function checkCondition(
   const target = normalize(cond.value ?? "");
   switch (cond.operator) {
     case "equals":
-      return val === target;
+      return equalsValue(val, target);
     case "not_equals":
-      return val !== target;
+      return !equalsValue(val, target);
     case "contains":
       return val.includes(target);
     case "starts_with":
