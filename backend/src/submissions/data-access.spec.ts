@@ -107,7 +107,7 @@ describe('SubmissionsService.findOneForUser', () => {
     const model = { findById: jest.fn(async () => sub) };
     const forms = { assertFormAccess: jest.fn(async () => undefined) };
     const users = { findById: jest.fn(async () => actor) };
-    const service = new SubmissionsService(model as never, forms as never, {} as never, {} as never, users as never);
+    const service = new SubmissionsService(model as never, forms as never, {} as never, {} as never, users as never, {} as never);
     return { service, forms };
   }
   const sub = { formId: 'f1', submittedById: 9, deletedAt: null };

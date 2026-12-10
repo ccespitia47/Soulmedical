@@ -60,13 +60,13 @@ describe('ActivityReportService', () => {
     const data = { efe: 'SI', pend: JSON.stringify(['plan-1:0', 'plan-1:1', 'otra:0']) };
     const ctx = await build().buildContext('form-cumpl', [efectiva, pendingWidget], [[{ _id: 'c1', data }]]);
     const cols = buildReportColumns([efectiva, pendingWidget], ctx);
-    expect(cols.map((c) => c.header).slice(3)).toEqual([
+    expect(cols.map((c) => c.header).slice(4)).toEqual([
       'Efectiva',
       'Actividades pendientes',
       'Actividades pendientes - Fecha planeación',
     ]);
     expect(reportRowCount([efectiva, pendingWidget], data)).toBe(3);
-    const rows = [0, 1, 2].map((row) => cols.slice(3).map((c) => c.value({ id: 'c1', data, row })));
+    const rows = [0, 1, 2].map((row) => cols.slice(4).map((c) => c.value({ id: 'c1', data, row })));
     expect(rows).toEqual([
       ['SI', 'Visita cliente X · Bogotá', '5/11/2026'],
       ['', 'Capacitación · Cali', '5/11/2026'],
@@ -78,13 +78,13 @@ describe('ActivityReportService', () => {
     const ctx = await build().buildContext('form-plan', [subformWidget], [[planning]]);
     expect([...ctx.plannedSubforms]).toEqual(['acts']);
     const cols = buildReportColumns([subformWidget], ctx);
-    expect(cols.map((c) => c.header).slice(3)).toEqual([
+    expect(cols.map((c) => c.header).slice(4)).toEqual([
       'Actividades - Actividad',
       'Actividades - Estado',
       'Actividades - Fecha cumplimiento',
     ]);
     const rows = [0, 1].map((row) =>
-      cols.slice(3).map((c) => c.value({ id: 'plan-1', data: planning.data, row })),
+      cols.slice(4).map((c) => c.value({ id: 'plan-1', data: planning.data, row })),
     );
     expect(rows).toEqual([
       ['Visita cliente X', 'Completada', '20/11/2026'],

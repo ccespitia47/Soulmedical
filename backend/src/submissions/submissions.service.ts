@@ -12,6 +12,7 @@ import { CreateSubmissionDto } from './dto/create-submission.dto';
 import { FilesService } from '../files/files.service';
 import { generateExcelTemplateHtml, type ExcelFieldMapping } from './excel-template';
 import { PlanningService } from './planning.service';
+import { SerialNumberService } from './serial-number.service';
 import { UsersService } from '../users/users.service';
 import { Permission, userHasPermission } from '../auth/permissions';
 import { accentInsensitivePattern, foldText } from '../utils/accent-insensitive';
@@ -49,6 +50,7 @@ export class SubmissionsService {
     private readonly filesService: FilesService,
     private readonly planningService: PlanningService,
     private readonly usersService: UsersService,
+    private readonly serialNumbers: SerialNumberService,
   ) {}
 
   async submit(
@@ -110,9 +112,14 @@ export class SubmissionsService {
       );
     }
 
+    // Se reserva al final, justo antes de guardar: si algo de arriba falla
+    // (validación, actividades) no se consume un número.
+    const serialNumber = await this.serialNumbers.next(formId);
+
     const submission = new this.submissionModel({
       formId,
       formVersion: form.version,
+      serialNumber,
       data,
       metadata: dto.metadata ?? null,
       submittedById: userId ?? null,
@@ -341,6 +348,7 @@ export class SubmissionsService {
     const data: ExportRow[] = submissions.map((sub) => {
       const row: ExportRow = {
         id: sub.id as string,
+        serialNumber: sub.serialNumber ?? null,
         submittedAt: sub.submittedAt,
         submittedById: sub.submittedById,
       };

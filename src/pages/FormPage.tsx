@@ -11,7 +11,12 @@ import { fetchRenderedPdfFile } from "../services/pdfPreview";
 import { fetchRenderedPdf } from "../services/excelPreview";
 import { blobToBase64 } from "../utils/blobToBase64";
 import { saveDraft, loadDraft, deleteDraft } from "../utils/formDrafts";
-import { buildEmailFormData, expandFormData, renderFilename } from "../utils/placeholders";
+import {
+  buildEmailFormData,
+  expandFormData,
+  renderFilename,
+  SERIAL_NUMBER_KEY,
+} from "../utils/placeholders";
 import type { FormRule, WidgetInstance } from "../types/widget.types";
 import FormHeader from "../components/form/FormHeader";
 import FormBody from "../components/form/FormBody";
@@ -318,7 +323,9 @@ export default function FormPage({
       }
     }
 
-    addSubmission(
+    // Se espera el guardado: el servidor asigna el N° de registro
+    // (`serialNumber`) y los PDF/correos de abajo lo necesitan.
+    const saved = await addSubmission(
       { formId, folderId, data: data as Record<string, string> },
       pdfFilename,
     );
@@ -330,6 +337,10 @@ export default function FormPage({
       setEmailStatus("sending");
       try {
         const labeledData = expandFormData(widgets, data, hiddenWidgetIds);
+        // `${serialNumber}` en PDF adjunto y nombre del archivo.
+        if (typeof saved?.serialNumber === "number") {
+          labeledData[SERIAL_NUMBER_KEY] = String(saved.serialNumber);
+        }
         // Dispara UN envío por cada notificación habilitada. Cada una
         // trae su propio asunto, cuerpo, destinatarios y PDF (si
         // corresponde). Se envían en secuencia para que un fallo en una
@@ -442,6 +453,8 @@ export default function FormPage({
               templateId: template.id ?? "legacy-0",
               formData: buildEmailFormData(widgets, data, hiddenWidgetIds),
               attachments,
+              // Asunto/cuerpo: el servidor lee el N° de este registro.
+              submissionId: saved?.id,
             });
           } catch (err) {
             console.error(

@@ -1,4 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
+import type { Connection } from 'mongoose';
+import { SERIAL_NUMBER_KEY, systemPlaceholderValues } from './placeholder-values';
 import { FormsService } from './forms.service';
 import { UsersService } from '../users/users.service';
 import { EmailService } from '../email/email.service';
@@ -11,6 +14,8 @@ export type NotifyFormBody = {
   templateId?: unknown;
   formData?: unknown;
   attachments?: unknown;
+  // Registro recién guardado: de ahí sale `${serialNumber}` (nunca del navegador).
+  submissionId?: unknown;
 };
 
 type Template = {
@@ -54,7 +59,32 @@ export class FormNotifyService {
     private readonly forms: FormsService,
     private readonly users: UsersService,
     private readonly email: EmailService,
+    // Conexión directa (no el modelo) para no crear dependencia circular
+    // FormsModule ↔ SubmissionsModule; solo se lee el número del registro.
+    @InjectConnection() private readonly connection: Connection,
   ) {}
+
+  /**
+   * `${serialNumber}` del registro que el propio usuario acaba de enviar en
+   * este formulario. Cualquier `serialNumber` que mande el navegador en
+   * formData se descarta: el número solo sale de la base.
+   */
+  private async serialValues(
+    formId: string,
+    submissionId: unknown,
+    userId: number,
+  ): Promise<Record<string, string>> {
+    if (typeof submissionId !== 'string' || !submissionId || submissionId.length > 100) return {};
+    const sub = await this.connection
+      .collection<{ _id: string; formId: string; submittedById: number | null; serialNumber?: number | null }>(
+        'form_submissions',
+      )
+      .findOne(
+        { _id: submissionId, formId, submittedById: Number(userId) },
+        { projection: { serialNumber: 1 } },
+      );
+    return systemPlaceholderValues(sub);
+  }
 
   async notify(
     formId: string,
@@ -64,9 +94,11 @@ export class FormNotifyService {
     const templateId = typeof body?.templateId === 'string' ? body.templateId : '';
     if (!templateId) throw new BadRequestException('Falta templateId');
     const formData = toStringMap(body.formData);
+    delete formData[SERIAL_NUMBER_KEY];
     const attachments = validatePdfAttachments(body.attachments);
 
     await this.forms.assertFormAccess(formId, user);
+    Object.assign(formData, await this.serialValues(formId, body.submissionId, user.id));
     const form = await this.forms.findOne(formId);
     const templates = snapshotEmailTemplates(
       form as unknown as Parameters<typeof snapshotEmailTemplates>[0],

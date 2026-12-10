@@ -87,6 +87,11 @@ export default function MySubmissionsList() {
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-px text-[10px] font-bold uppercase tracking-wide text-emerald-700">
                     <Icon name="checkCircle" size={11} /> Enviado
                   </span>
+                  {typeof s.serialNumber === "number" && (
+                    <span className="text-[11px] font-semibold tabular-nums text-slate-600">
+                      N° {s.serialNumber}
+                    </span>
+                  )}
                   <span className="text-[11px] text-slate-400">
                     v{s.formVersion}
                   </span>

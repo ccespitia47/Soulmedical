@@ -7,6 +7,13 @@ type Input = {
   data: Record<string, unknown>;
   widgets: Widget[];
   filesService: FilesService;
+  // Valores del sistema por clave exacta (p. ej. { serialNumber: '12' }).
+  // Tienen prioridad sobre los widgets.
+  extraValues?: Record<string, string>;
+  // Respaldo por clave exacta (camelCase/legacy de buildPlaceholderValues)
+  // para claves que no son el slug del label. Recibe el mismo tratamiento
+  // que un valor de widget (imágenes gridfs/data-URL, escape HTML).
+  labeledValues?: Record<string, string>;
 };
 
 const GRIDFS_PREFIX = 'gridfs:';
@@ -39,7 +46,7 @@ function slugLabel(label: string): string {
  * y devuelve el HTML listo para enviar a Puppeteer.
  */
 export async function interpolatePdfTemplate(input: Input): Promise<string> {
-  const { template, data, widgets, filesService } = input;
+  const { template, data, widgets, filesService, extraValues = {}, labeledValues = {} } = input;
 
   // Mapa slug(label) → widgetId para expandir ${paciente} → data[widgetId]
   const bySlug = new Map<string, Widget>();
@@ -54,7 +61,12 @@ export async function interpolatePdfTemplate(input: Input): Promise<string> {
   let match: RegExpExecArray | null;
   while ((match = re.exec(template))) {
     parts.push(template.slice(last, match.index));
-    parts.push(resolveValue(match[1], data, bySlug, filesService));
+    const key = match[1];
+    parts.push(
+      Object.prototype.hasOwnProperty.call(extraValues, key)
+        ? escapeHtml(extraValues[key])
+        : resolveValue(key, data, bySlug, filesService, labeledValues),
+    );
     last = re.lastIndex;
   }
   parts.push(template.slice(last));
@@ -68,9 +80,14 @@ async function resolveValue(
   data: Record<string, unknown>,
   bySlug: Map<string, Widget>,
   filesService: FilesService,
+  labeledValues: Record<string, string> = {},
 ): Promise<string> {
   const widget = bySlug.get(key);
-  const value = widget ? data[widget.id] : undefined;
+  const value = widget
+    ? data[widget.id]
+    : Object.prototype.hasOwnProperty.call(labeledValues, key)
+      ? labeledValues[key]
+      : undefined;
   if (value == null) return '';
   const str = typeof value === 'string' ? value : JSON.stringify(value);
 

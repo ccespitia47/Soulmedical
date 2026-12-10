@@ -14,6 +14,12 @@ export class FormSubmission {
   @Prop({ required: true })
   formVersion: number;
 
+  // Consecutivo por formulario (1, 2, 3...). Lo asigna SerialNumberService al
+  // guardar; nunca se reutiliza aunque se elimine el registro. null solo en
+  // registros viejos que aún no pasaron por scripts/backfill-serial-numbers.
+  @Prop({ type: Number, default: null })
+  serialNumber: number | null;
+
   @Prop({ type: Number, default: null })
   submittedById: number | null;
 
@@ -71,6 +77,16 @@ export class FormSubmission {
 export const FormSubmissionSchema = SchemaFactory.createForClass(FormSubmission);
 
 FormSubmissionSchema.index({ formId: 1, submittedAt: -1 });
+
+// Un mismo número no puede repetirse dentro de un formulario. Parcial: los
+// registros viejos sin numerar (serialNumber null) no chocan entre sí.
+FormSubmissionSchema.index(
+  { formId: 1, serialNumber: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { serialNumber: { $type: 'number' } },
+  },
+);
 
 // Una actividad planeada solo puede cumplirse una vez. El índice único
 // sobre el array `completesActivities` impide que dos cumplimientos

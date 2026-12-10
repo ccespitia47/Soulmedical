@@ -33,7 +33,7 @@ describe('SubmissionsService.searchSubmissions sin tildes', () => {
       select: jest.fn(async () => rows.map((data) => ({ data }))),
     };
     const model = { find: jest.fn(() => chain) };
-    const service = new SubmissionsService(model as never, {} as never, {} as never, {} as never, {} as never);
+    const service = new SubmissionsService(model as never, {} as never, {} as never, {} as never, {} as never, {} as never);
     return { service, model };
   }
 

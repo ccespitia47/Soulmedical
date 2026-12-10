@@ -8,6 +8,7 @@ import {
   Logger,
   NotFoundException,
   Optional,
+  Inject,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -21,6 +22,17 @@ import type {
 } from '../email/email.types';
 import { SubmissionsService } from '../submissions/submissions.service';
 import { FormsService } from '../forms/forms.service';
+import {
+  buildPlaceholderValues,
+  renderPdfFilename,
+  SERIAL_NUMBER_KEY,
+  systemPlaceholderValues,
+} from '../forms/placeholder-values';
+import {
+  TEMPLATE_PDF_RENDERER,
+  type TemplatePdfRenderer,
+} from '../submissions/template-pdf-renderer';
+import { generateExcelTemplateHtml } from '../submissions/excel-template';
 import { UsersService } from '../users/users.service';
 import { PushService } from '../push/push.service';
 import type {
@@ -69,6 +81,8 @@ export class TasksService {
     private readonly usersService: UsersService,
     // Opcional: los specs construyen el service sin push.
     @Optional() private readonly pushService?: PushService,
+    // Opcional (specs): PDF server-side cuando la plantilla usa ${serialNumber}.
+    @Optional() @Inject(TEMPLATE_PDF_RENDERER) private readonly bulkPdf?: TemplatePdfRenderer,
   ) {}
 
   /**
@@ -580,10 +594,12 @@ export class TasksService {
       task.markModified('steps');
       await task.save();
 
+      // Consecutivos de los registros creados (uno por firmante del step 0).
+      const serials: number[] = [];
       for (const r0 of step0Respondents) {
         const finalDataForR = this.consolidateDataForRespondent(task, r0.email);
         try {
-          await this.submissionsService.submit(
+          const created = await this.submissionsService.submit(
             task.formId,
             {
               data: finalDataForR,
@@ -596,6 +612,7 @@ export class TasksService {
             undefined,
             task._id,
           );
+          if (typeof created.serialNumber === 'number') serials.push(created.serialNumber);
         } catch (err) {
           this.logger.error(
             `[submitStep] FALLO submission multi-step ${task._id} para ${r0.email}: ${
@@ -609,7 +626,12 @@ export class TasksService {
       }
 
       // Email al aprobador (último respondent que envió) con SU PDF.
-      await this.sendCompletionEmail(task, dto.attachments ?? []);
+      // Varios firmantes = varios registros: `${serialNumber}` los lista ("12, 13").
+      await this.sendCompletionEmail(
+        task,
+        dto.attachments ?? [],
+        serials.length ? { [SERIAL_NUMBER_KEY]: serials.join(', ') } : {},
+      );
 
       // Email de resumen al creador.
       await this.sendCreatorSummaryEmail(task);
@@ -623,8 +645,9 @@ export class TasksService {
     task.markModified('steps');
     await task.save();
 
+    let created: { serialNumber?: number | null } | null = null;
     try {
-      await this.submissionsService.submit(
+      created = await this.submissionsService.submit(
         task.formId,
         {
           data: finalData,
@@ -645,7 +668,7 @@ export class TasksService {
       );
     }
 
-    await this.sendCompletionEmail(task, dto.attachments ?? []);
+    await this.sendCompletionEmail(task, dto.attachments ?? [], systemPlaceholderValues(created));
     await this.sendCreatorSummaryEmail(task);
 
     return { completed: true };
@@ -853,6 +876,7 @@ export class TasksService {
       };
       return {
         id: String(s._id),
+        serialNumber: typeof s.serialNumber === 'number' ? s.serialNumber : null,
         submittedAt: s.submittedAt.toISOString(),
         userName: s.submittedById != null ? `Usuario #${s.submittedById}` : 'Anónimo',
         hasPdf: !!s.templateSnapshot,
@@ -1633,6 +1657,8 @@ export class TasksService {
   private async sendCompletionEmail(
     task: TaskDocument,
     attachments: Array<EmailAttachment & { templateId?: string }>,
+    // Valores del sistema (`${serialNumber}`) del/los registro(s) creados.
+    extras: Record<string, string> = {},
   ): Promise<void> {
     type Tpl = Record<string, unknown> & {
       id?: string;
@@ -1659,7 +1685,7 @@ export class TasksService {
     // una (cada una con sus propios destinatarios, cuerpo, asunto y PDF).
     // Si no hay ninguna, caemos al email simple a todos los participantes.
     if (enabledTemplates.length > 0) {
-      const placeholders = this.buildLabeledData(task, finalData);
+      const placeholders = { ...this.buildLabeledData(task, finalData), ...extras };
 
       // Si el cliente mandó attachments taggeados por templateId, cada
       // template usa SU set. Los sin templateId se adjuntan a TODOS como
@@ -1678,9 +1704,18 @@ export class TasksService {
         const ownAttachments = template.id
           ? attachments.filter((a) => a.templateId === template.id)
           : [];
+        // El navegador armó estos PDF antes de existir el registro: si la
+        // plantilla usa ${serialNumber}, se regeneran/renombran aquí.
+        const ownWithSerial = await this.applySerialToAttachments(
+          task,
+          template,
+          ownAttachments,
+          finalData,
+          extras,
+        );
         const toSend =
-          ownAttachments.length > 0
-            ? [...ownAttachments, ...sharedAttachments]
+          ownWithSerial.length > 0
+            ? [...ownWithSerial, ...sharedAttachments]
             : sharedAttachments;
 
         try {
@@ -1737,6 +1772,95 @@ export class TasksService {
     } catch (err) {
       console.error('[TasksService] Error enviando email de completado:', err);
     }
+  }
+
+  /**
+   * `${serialNumber}` en los PDF de una tarea. TaskPage genera los PDF en el
+   * navegador ANTES de enviar, cuando el registro (y su número) aún no existe.
+   * Solo si la plantilla usa `${serialNumber}`:
+   * - en el contenido (plantilla HTML o celdas del Excel) → se regeneran en el
+   *   servidor con el número ya asignado (mismo render que "Ver PDF");
+   * - solo en el nombre del archivo → se renombran.
+   * Si algo falla se envían los PDF del navegador tal cual: nunca se pierde
+   * el adjunto por esto. Plantillas sin `${serialNumber}` no cambian.
+   */
+  private async applySerialToAttachments(
+    task: TaskDocument,
+    template: Record<string, unknown>,
+    own: Array<EmailAttachment & { templateId?: string }>,
+    finalData: Record<string, unknown>,
+    extras: Record<string, string>,
+  ): Promise<Array<EmailAttachment & { templateId?: string }>> {
+    if (!extras[SERIAL_NUMBER_KEY]) return own;
+    const t = template as {
+      id?: string;
+      attachPDF?: boolean;
+      pdfTemplate?: string;
+      pdfFilename?: string;
+      excelBase64?: string;
+      excelFilename?: string;
+      excelLogoBase64?: string;
+      excelMappings?: Array<{ coord: string; placeholder: string; template?: string }>;
+    };
+    const token = `\${${SERIAL_NUMBER_KEY}}`;
+    const uses = (s?: string) => typeof s === 'string' && s.includes(token);
+    const mappings = t.excelMappings ?? [];
+    const excelUses = !!t.excelBase64 && mappings.some((m) => uses(m.placeholder) || uses(m.template));
+    const htmlUses = !!t.attachPDF && uses(t.pdfTemplate);
+    const nameUses = uses(t.pdfFilename);
+    if (!excelUses && !htmlUses && !nameUses) return own;
+
+    const form = await this.formsService.findOne(task.formId);
+    const widgets = ((form.schema ?? {}) as { widgets?: Array<{ id: string; type: string; label?: string }> })
+      .widgets ?? [];
+    const { labeledValues } = buildPlaceholderValues(widgets, finalData, extras);
+    const htmlName = renderPdfFilename(t.pdfFilename, labeledValues, 'formulario.pdf');
+    const excelName = t.excelFilename?.replace(/\.xlsx?$/i, '.pdf') ?? 'formulario.pdf';
+
+    let result = own;
+    if ((excelUses || htmlUses) && this.bulkPdf) {
+      try {
+        const regenerated: Array<EmailAttachment & { templateId?: string }> = [];
+        const render = async (html: string, name: string) => {
+          const buffer = await this.bulkPdf!.renderTemplatePdf({
+            template: html,
+            data: finalData,
+            widgets,
+            labeledValues,
+            extraValues: extras,
+          });
+          regenerated.push({
+            name,
+            contentType: 'application/pdf',
+            contentBytes: buffer.toString('base64'),
+            templateId: t.id,
+          });
+        };
+        if (t.excelBase64 && mappings.length > 0) {
+          const html = generateExcelTemplateHtml(
+            t.excelBase64,
+            mappings.map((m) => ({
+              coord: m.coord,
+              // Celdas con texto + placeholders ("N°: ${serialNumber}").
+              placeholder: m.template?.trim() ? m.template : m.placeholder,
+            })),
+            t.excelLogoBase64,
+          );
+          if (html) await render(html, excelName);
+        }
+        if (t.attachPDF && t.pdfTemplate?.trim()) await render(t.pdfTemplate, htmlName);
+        if (regenerated.length > 0) result = regenerated;
+      } catch (err) {
+        this.logger.error(
+          `[serialNumber] No se pudo regenerar el PDF de la tarea ${task._id}; se envía el del navegador: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        );
+      }
+    }
+    // El PDF de la plantilla HTML usa el patrón pdfFilename; el del Excel no.
+    if (nameUses) result = result.map((a) => (a.name === excelName ? a : { ...a, name: htmlName }));
+    return result;
   }
 
   // El cliente reemplaza ${campo} en cuerpo/asunto usando el label

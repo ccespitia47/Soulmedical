@@ -14,6 +14,8 @@ import { UsersService } from '../users/users.service';
 
 export type RecordRow = {
   id: string;
+  // Consecutivo por formulario; null solo en registros viejos sin numerar.
+  serialNumber: number | null;
   submittedAt: Date;
   userName: string;
   summary: Record<string, string>;
@@ -93,6 +95,8 @@ export class RecordsService {
       ? docs.filter((d) => {
           const id = String((d as any)._id ?? '').toLowerCase();
           if (id === needle || id.includes(needle)) return true;
+          // Buscar por N° de registro exacto ("12" o "#12").
+          if (String(d.serialNumber ?? '') === needle.replace(/^#/, '')) return true;
           return Object.values(d.data ?? {}).some((v) =>
             String(v ?? '').toLowerCase().includes(needle),
           );
@@ -122,6 +126,7 @@ export class RecordsService {
       const uid = (d as any).submittedById as number | null;
       return {
         id: String((d as any)._id),
+        serialNumber: typeof d.serialNumber === 'number' ? d.serialNumber : null,
         submittedAt: d.submittedAt,
         userName: uid && userMap[uid] ? userMap[uid].name : '—',
         summary,

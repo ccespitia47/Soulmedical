@@ -34,6 +34,8 @@ export function notifyFormSubmission(args: {
   templateId: string;
   formData: Record<string, string>;
   attachments?: EmailAttachment[];
+  /** Registro recién guardado: el servidor toma de ahí `${serialNumber}`. */
+  submissionId?: string;
 }): Promise<SendResult> {
   const { formId, ...body } = args;
   return postJson(`/forms/${encodeURIComponent(formId)}/notify`, {

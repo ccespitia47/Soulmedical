@@ -16,9 +16,26 @@ export type PlaceholderWidget = {
   config?: { displayColumns?: Array<{ key: string; label?: string }>; sheetColumns?: string[] };
 };
 
+/** Clave del consecutivo por formulario: `${serialNumber}` en plantillas. */
+export const SERIAL_NUMBER_KEY = 'serialNumber';
+
+/**
+ * Valores "del sistema" de un envío (no vienen de un widget). Hoy solo el
+ * consecutivo; vacío si el registro aún no tiene número.
+ */
+export function systemPlaceholderValues(
+  sub: { serialNumber?: number | null } | null | undefined,
+): Record<string, string> {
+  const n = sub?.serialNumber;
+  return typeof n === 'number' ? { [SERIAL_NUMBER_KEY]: String(n) } : {};
+}
+
 export function buildPlaceholderValues(
   widgets: PlaceholderWidget[],
   data: Record<string, unknown>,
+  // Valores del sistema (p. ej. systemPlaceholderValues(sub)). Se aplican al
+  // final: ganan sobre un widget que casualmente produzca la misma clave.
+  extras: Record<string, string> = {},
 ): { values: Record<string, string>; labeledValues: Record<string, string> } {
   // Dos normalizadores en paralelo (espejan src/utils/placeholders.ts):
   //   - toCamelKey: la nueva canónica que ve el admin en los chips.
@@ -135,6 +152,11 @@ export function buildPlaceholderValues(
         vs,
       );
     }
+  }
+  for (const [k, v] of Object.entries(extras)) {
+    values[k] = v;
+    values[`\${${k}}`] = v;
+    labeledValues[k] = v;
   }
   return { values, labeledValues };
 }

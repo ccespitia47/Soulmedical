@@ -29,6 +29,7 @@ import {
 type Widget = ReportWidget;
 type SubmissionRow = {
   _id?: unknown;
+  serialNumber?: number | null;
   data?: unknown;
   submittedAt?: Date | null;
   submittedById?: number | null;
@@ -323,6 +324,7 @@ export class ReportsService {
         const data = sub.data as Record<string, unknown> | undefined;
         const base = {
           id: String(sub._id ?? ''),
+          serialNumber: sub.serialNumber ?? null,
           data,
           submittedAt: sub.submittedAt ?? null,
           userName: sub.submittedById ? userNames.get(Number(sub.submittedById)) : undefined,

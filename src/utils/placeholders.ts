@@ -7,6 +7,20 @@ export type AppPlaceholder = {
   widgetType: string;
 };
 
+/** Clave del consecutivo por formulario (lo asigna el servidor al guardar). */
+export const SERIAL_NUMBER_KEY = "serialNumber";
+
+/**
+ * Campo "del sistema": N° de registro. No viene de un widget; el servidor lo
+ * resuelve en PDF, correo, nombre del PDF y Excel. Cada formulario decide si
+ * lo usa poniendo `${serialNumber}` en su plantilla.
+ */
+export const SERIAL_NUMBER_PLACEHOLDER: AppPlaceholder = {
+  placeholder: `\${${SERIAL_NUMBER_KEY}}`,
+  description: "N° de registro (consecutivo del formulario)",
+  widgetType: "sistema",
+};
+
 /**
  * LEGACY (lowercase sin espacios ni símbolos). Se mantiene exportado
  * porque `expandFormData` sigue emitiendo esta key en paralelo a la nueva

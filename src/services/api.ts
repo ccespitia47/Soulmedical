@@ -607,6 +607,7 @@ export type MySubmissionItem = {
   id: string;
   formId: string;
   formVersion: number;
+  serialNumber?: number | null;
   submittedById: number | null;
   data: Record<string, unknown>;
   metadata: Record<string, unknown> | null;
@@ -651,6 +652,7 @@ export type SubmissionData = {
   id: string;
   formId: string;
   formVersion: number;
+  serialNumber?: number | null;
   data: Record<string, unknown>;
   metadata: Record<string, unknown> | null;
   submittedAt: string;
@@ -895,6 +897,8 @@ export async function submitFormApi(
 
 export type RecordRowDto = {
   id: string;
+  /** N° de registro: consecutivo por formulario (null en registros viejos sin numerar). */
+  serialNumber?: number | null;
   submittedAt: string;
   userName: string;
   summary: Record<string, string>;
@@ -1017,6 +1021,7 @@ export type TaskScoreWidgetDto = {
 
 export type TaskSubmissionDto = {
   id: string;
+  serialNumber?: number | null;
   submittedAt: string;
   userName: string;
   hasPdf: boolean;

@@ -15,10 +15,11 @@ interface SubmissionsState {
   submissions: FormSubmission[];
   submitting: boolean;
 
+  /** Devuelve el registro guardado (con su `serialNumber`) o null si falló. */
   addSubmission: (
     submission: Omit<FormSubmission, "id" | "submittedAt">,
     pdfFilename?: string,
-  ) => Promise<void>;
+  ) => Promise<SubmissionData | null>;
   getSubmissions: (formId: string) => FormSubmission[];
   deleteSubmission: (id: string) => void;
   clearFormSubmissions: (formId: string) => void;
@@ -52,6 +53,7 @@ export const useSubmissionsStore = create<SubmissionsState>()((set, get) => ({
         submissions: [...state.submissions, mapSubmission(data, submission.folderId)],
         submitting: false,
       }));
+      return data;
     } else {
       const fallback: FormSubmission = {
         ...submission,
@@ -63,6 +65,7 @@ export const useSubmissionsStore = create<SubmissionsState>()((set, get) => ({
         submissions: [...state.submissions, fallback],
         submitting: false,
       }));
+      return null;
     }
   },
 

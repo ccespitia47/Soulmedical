@@ -2,6 +2,7 @@ import { snapshotEmailTemplates } from '../email/email-templates';
 import {
   buildPlaceholderValues,
   renderPdfFilename,
+  systemPlaceholderValues,
   type PlaceholderWidget,
 } from '../forms/placeholder-values';
 
@@ -29,13 +30,13 @@ export function configuredPdfPattern(form: FormLike): string | null {
  */
 export function submissionPdfFilename(
   form: FormLike,
-  sub: { data?: Record<string, unknown> | null; pdfFilename?: string | null },
+  sub: { data?: Record<string, unknown> | null; pdfFilename?: string | null; serialNumber?: number | null },
   fallback: string,
 ): string {
   const pattern = configuredPdfPattern(form);
   if (!pattern) return sub.pdfFilename || fallback;
   const widgets = ((form.schema ?? {}) as { widgets?: PlaceholderWidget[] }).widgets ?? [];
-  const { labeledValues } = buildPlaceholderValues(widgets, sub.data ?? {});
+  const { labeledValues } = buildPlaceholderValues(widgets, sub.data ?? {}, systemPlaceholderValues(sub));
   return renderPdfFilename(pattern, labeledValues, sub.pdfFilename || fallback);
 }
 

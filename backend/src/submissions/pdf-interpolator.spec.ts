@@ -24,6 +24,29 @@ describe('interpolatePdfTemplate', () => {
     expect(html).toContain('&lt;CC 1234&gt;');
   });
 
+  it('resuelve ${serialNumber} desde extraValues (gana sobre un widget con la misma clave)', async () => {
+    const html = await interpolatePdfTemplate({
+      template: '<p>N° ${serialNumber} - ${paciente}</p>',
+      data: { w1: 'Ana', wsn: 'falso' },
+      widgets: [...widgets, { id: 'wsn', type: 'text', label: 'serialNumber' }],
+      filesService,
+      extraValues: { serialNumber: '17' },
+    });
+    expect(html).toBe('<p>N° 17 - Ana</p>');
+  });
+
+  it('usa labeledValues para claves camelCase que no son el slug del label', async () => {
+    const html = await interpolatePdfTemplate({
+      template: '<p>${nombrePaciente} / ${paciente}</p>',
+      data: { w1: 'Ana' },
+      widgets,
+      filesService,
+      labeledValues: { nombrePaciente: 'Luis <x>', paciente: 'ignorado' },
+    });
+    // El slug del widget gana; el camelCase sale del respaldo, escapado.
+    expect(html).toBe('<p>Luis &lt;x&gt; / Ana</p>');
+  });
+
   it('resuelve referencia gridfs:<id> desde FilesService y embebe como data-URL', async () => {
     filesService.download.mockResolvedValue({
       buffer: Buffer.from([1, 2, 3]),

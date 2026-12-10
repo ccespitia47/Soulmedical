@@ -21,6 +21,11 @@ function shortId(id: string): string {
   return id.length > 8 ? id.slice(0, 8) : id;
 }
 
+/** N° de registro (consecutivo del formulario); "—" si aún no tiene. */
+function serialLabel(n: number | null | undefined): string {
+  return typeof n === 'number' ? `#${n}` : '—';
+}
+
 export default function SubmissionsListView({
   data,
   total,
@@ -83,6 +88,7 @@ export default function SubmissionsListView({
                 <div className="mb-2 flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="truncate text-[13px] font-semibold text-slate-900">
+                      <span className="mr-1.5 tabular-nums text-slate-500">{serialLabel(row.serialNumber)}</span>
                       {row.userName}
                     </div>
                     <div className="text-[11px] text-gray-400 tabular-nums">
@@ -149,6 +155,7 @@ export default function SubmissionsListView({
               <table className="w-full border-collapse text-[12.5px]">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/80 text-left text-[10.5px] font-semibold uppercase tracking-wide text-gray-400">
+                    <th className="px-4 py-3">N°</th>
                     <th className="px-4 py-3">ID</th>
                     <th className="px-4 py-3">Fecha</th>
                     <th className="px-4 py-3">Usuario</th>
@@ -167,6 +174,9 @@ export default function SubmissionsListView({
                         onClick={() => handleRowClick(row.id, row.hasPdf)}
                         className={`border-b border-slate-100 transition-colors last:border-b-0 ${disabled ? 'text-slate-400' : 'cursor-pointer hover:bg-slate-50/70'}`}
                       >
+                        <td className="px-4 py-3 whitespace-nowrap font-semibold tabular-nums text-slate-700">
+                          {serialLabel(row.serialNumber)}
+                        </td>
                         <td
                           className="px-4 py-3 font-mono text-[11px] text-slate-500"
                           title={row.id}
@@ -261,7 +271,7 @@ export default function SubmissionsListView({
         formName={formName}
         headerInfo={
           openRow
-            ? `${openRow.userName} · ${new Date(openRow.submittedAt).toLocaleString()}`
+            ? `${serialLabel(openRow.serialNumber)} · ${openRow.userName} · ${new Date(openRow.submittedAt).toLocaleString()}`
             : undefined
         }
         onClose={() => {

@@ -29,6 +29,7 @@ import { FormsService } from '../forms/forms.service';
 import { FilesService } from '../files/files.service';
 import { interpolatePdfTemplate } from './pdf-interpolator';
 import { submissionPdfFilename } from './pdf-filename';
+import { systemPlaceholderValues } from '../forms/placeholder-values';
 import { FormSubmission, FormSubmissionDocument } from './form-submission.schema';
 import { AdminAuditService } from '../admin-audit/admin-audit.service';
 import {
@@ -95,7 +96,7 @@ export class RecordsController {
   ) {
     const sub = await this.submissionModel
       .findById(id)
-      .select('templateSnapshot pdfFilename data formId submittedAt')
+      .select('templateSnapshot pdfFilename data formId submittedAt serialNumber')
       .lean();
     if (!sub) throw new NotFoundException('Registro no encontrado');
     if (!sub.templateSnapshot) {
@@ -111,12 +112,13 @@ export class RecordsController {
       data: sub.data as Record<string, unknown>,
       widgets: (form.schema as { widgets?: Array<{ id: string; type: string; label?: string }> }).widgets ?? [],
       filesService: this.filesService,
+      extraValues: systemPlaceholderValues(sub),
     });
     const buffer = await this.pdfRenderer.htmlToPdfBuffer(html);
     // Nombre configurado en el formulario (con los datos del envío).
     const filename = submissionPdfFilename(
       form as unknown as Parameters<typeof submissionPdfFilename>[0],
-      sub as { data?: Record<string, unknown>; pdfFilename?: string | null },
+      sub as { data?: Record<string, unknown>; pdfFilename?: string | null; serialNumber?: number | null },
       `registro_${sub.formId}_${sub.submittedAt.toISOString().slice(0, 10)}.pdf`,
     );
 

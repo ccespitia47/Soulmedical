@@ -1,6 +1,9 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { FormSubmission, FormSubmissionSchema } from './form-submission.schema';
+import { FormCounter, FormCounterSchema } from './form-counter.schema';
+import { SerialNumberService } from './serial-number.service';
+import { TEMPLATE_PDF_RENDERER } from './template-pdf-renderer';
 import { SubmissionsService } from './submissions.service';
 import { SubmissionsController } from './submissions.controller';
 import { SubmissionUploadsController } from './submission-uploads.controller';
@@ -24,6 +27,7 @@ import { ReportsModule } from '../reports/reports.module';
   imports: [
     MongooseModule.forFeature([
       { name: FormSubmission.name, schema: FormSubmissionSchema },
+      { name: FormCounter.name, schema: FormCounterSchema },
     ]),
     FormsModule,
     ApiKeysModule,
@@ -40,9 +44,11 @@ import { ReportsModule } from '../reports/reports.module';
   controllers: [SubmissionsController, SubmissionUploadsController, RecordsController],
   providers: [
     SubmissionsService,
+    SerialNumberService,
     RecordsService,
     PdfRendererService,
     BulkPdfService,
+    { provide: TEMPLATE_PDF_RENDERER, useExisting: BulkPdfService },
     PlanningService,
     ActivityReportService,
     ApiKeyGuard,
@@ -50,6 +56,6 @@ import { ReportsModule } from '../reports/reports.module';
   ],
   // BulkPdfService se exporta además de SubmissionsService: TasksController
   // (módulo distinto) lo inyecta para el endpoint POST /tasks/:id/bulk-pdf.
-  exports: [SubmissionsService, BulkPdfService, ActivityReportService],
+  exports: [SubmissionsService, BulkPdfService, ActivityReportService, TEMPLATE_PDF_RENDERER],
 })
 export class SubmissionsModule {}

@@ -60,13 +60,15 @@ describe('Excel: una fila por entrada del subformulario', () => {
   };
   const base: Omit<ReportRowInput, 'row'> = {
     id: 'abc123',
+    serialNumber: 7,
     data,
     submittedAt: new Date('2026-11-24T17:17:03Z'),
     userName: 'Ana',
   };
 
-  it('columnas: ID, Fecha, Usuario y luego el formulario (sin #1, #2)', () => {
+  it('columnas: N° Registro, ID, Fecha, Usuario y luego el formulario (sin #1, #2)', () => {
     expect(buildReportColumns([text, sub]).map((c) => c.header)).toEqual([
+      'N° Registro',
       'ID',
       'Fecha',
       'Usuario',
@@ -76,23 +78,30 @@ describe('Excel: una fila por entrada del subformulario', () => {
     ]);
   });
 
-  it('cada entrada en su fila; ID/Fecha/Usuario se repiten y lo general solo va en la primera', () => {
+  it('cada entrada en su fila; N°/ID/Fecha/Usuario se repiten y lo general solo va en la primera', () => {
     const cols = buildReportColumns([text, sub]);
     expect(reportRowCount([text, sub], data)).toBe(2);
     const row = (i: number) => cols.map((c) => c.value({ ...base, row: i }));
     const [r0, r1] = [row(0), row(1)];
-    expect(r0[0]).toBe('abc123');
-    expect(r0[2]).toBe('Ana');
-    expect(r0.slice(3)).toEqual(['Prueba', '111', 'A, B']);
-    expect(r1[0]).toBe('abc123');
-    expect(r1[1]).toBe(r0[1]);
-    expect(r1.slice(3)).toEqual(['', '222', 'C']);
+    expect(r0[0]).toBe('7');
+    expect(r0[1]).toBe('abc123');
+    expect(r0[3]).toBe('Ana');
+    expect(r0.slice(4)).toEqual(['Prueba', '111', 'A, B']);
+    expect(r1[0]).toBe('7');
+    expect(r1[1]).toBe('abc123');
+    expect(r1[2]).toBe(r0[2]);
+    expect(r1.slice(4)).toEqual(['', '222', 'C']);
+  });
+
+  it('registro viejo sin número: la celda N° Registro queda vacía', () => {
+    const cols = buildReportColumns([text]);
+    expect(cols[0].value({ ...base, serialNumber: null, row: 0 })).toBe('');
   });
 
   it('un envío sin entradas ocupa una fila; subformulario sin campos va como una columna', () => {
     expect(reportRowCount([text, sub], { w_text: 'x' })).toBe(1);
     const empty: ReportWidget = { id: 's2', label: 'Vacío', type: 'subform', config: { fields: [] } };
-    expect(buildReportColumns([empty]).map((c) => c.header)).toEqual(['ID', 'Fecha', 'Usuario', 'Vacío']);
+    expect(buildReportColumns([empty]).map((c) => c.header)).toEqual(['N° Registro', 'ID', 'Fecha', 'Usuario', 'Vacío']);
   });
 });
 
@@ -109,7 +118,7 @@ describe('selectReportFields (campos sueltos de un subformulario)', () => {
       ],
     },
   };
-  const headers = (ws: ReportWidget[]) => buildReportColumns(ws).map((c) => c.header).slice(3);
+  const headers = (ws: ReportWidget[]) => buildReportColumns(ws).map((c) => c.header).slice(4);
 
   it('exporta solo los campos internos elegidos, en el orden del formulario', () => {
     const out = selectReportFields([text, sub], ['sub_bio::b', 'w_text']);
@@ -145,7 +154,7 @@ describe('selectReportFields: sin encabezados ni bloques HTML', () => {
     ];
     const out = selectReportFields(ws, [], true);
     expect(out.map((w) => w.id)).toEqual(['t', 's']);
-    expect(buildReportColumns(out).map((c) => c.header).slice(3)).toEqual(['Texto', 'Sub - Dato']);
+    expect(buildReportColumns(out).map((c) => c.header).slice(4)).toEqual(['Texto', 'Sub - Dato']);
     expect(selectReportFields(ws, ['h', 'b']).length).toBe(0);
   });
 });

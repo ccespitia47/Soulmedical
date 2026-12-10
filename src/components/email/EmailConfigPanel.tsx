@@ -3,7 +3,7 @@ import { useBuilderStore } from "../../store/useBuilderStore";
 import { useUsersStore } from "../../store/useUsersStore";
 import { useEmailConfig } from "./emailConfig/useEmailConfig";
 import EmailConfigItem from "./emailConfig/EmailConfigItem";
-import { buildPlaceholders } from "../../utils/placeholders";
+import { buildPlaceholders, SERIAL_NUMBER_PLACEHOLDER } from "../../utils/placeholders";
 import Icon from "../common/Icon";
 
 type EmailConfigPanelProps = {
@@ -37,9 +37,9 @@ export default function EmailConfigPanel({
     save,
   } = useEmailConfig(folderId, formId);
 
-  // Placeholders disponibles (widgets + subcampos) para interpolación en
-  // asunto, cuerpo y nombre del PDF.
-  const widgetPlaceholders = buildPlaceholders(widgets);
+  // Placeholders disponibles (N° de registro + widgets + subcampos) para
+  // interpolación en asunto, cuerpo, PDF, Excel y nombre del PDF.
+  const widgetPlaceholders = [SERIAL_NUMBER_PLACEHOLDER, ...buildPlaceholders(widgets)];
 
   // Campos elegibles como fuente de email (destinatarios tipo field/lookup).
   const ELIGIBLE_FIELD_TYPES = new Set([

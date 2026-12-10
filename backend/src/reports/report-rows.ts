@@ -21,6 +21,7 @@ import {
 /** Datos de una fila: el envío y qué fila suya es (0 = la primera). */
 export type ReportRowInput = {
   id: string;
+  serialNumber?: number | null;
   data?: Record<string, unknown>;
   submittedAt?: Date | string | null;
   userName?: string;
@@ -71,6 +72,11 @@ export function reportRowCount(fields: ReportWidget[], data?: Record<string, unk
 
 function baseColumns(): ReportColumn[] {
   return [
+    {
+      header: 'N° Registro',
+      key: '__serial',
+      value: (r) => (typeof r.serialNumber === 'number' ? String(r.serialNumber) : ''),
+    },
     { header: 'ID', key: '__id', value: (r) => r.id },
     {
       header: 'Fecha',
@@ -142,7 +148,7 @@ function pendingActivityColumns(f: ReportWidget, ctx: ActivityColumnsContext): R
   ];
 }
 
-/** Columnas del reporte en el orden del formulario, precedidas de ID/Fecha/Usuario. */
+/** Columnas del reporte en el orden del formulario, precedidas de N° Registro/ID/Fecha/Usuario. */
 export function buildReportColumns(
   fields: ReportWidget[],
   ctx: ActivityColumnsContext = {},

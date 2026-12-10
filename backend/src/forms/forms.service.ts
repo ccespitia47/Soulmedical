@@ -34,7 +34,11 @@ import type { EmailRecipient } from '../email/email.types';
 import { rebuildAssignmentIndexes } from './user-form-assignment-indexes';
 import { resolveAccessibleFormIds } from './assignment-resolver';
 import type { AssignmentRow } from './assignment-resolver';
-import { buildPlaceholderValues, type PlaceholderWidget } from './placeholder-values';
+import {
+  buildPlaceholderValues,
+  systemPlaceholderValues,
+  type PlaceholderWidget,
+} from './placeholder-values';
 
 // Vida del OTP de acceso a formularios públicos (decisión del producto).
 const OTP_TTL_MINUTES = 2;
@@ -456,7 +460,7 @@ export class FormsService implements OnModuleInit {
    */
   private async dispatchSubmitPublicEmails(input: {
     form: FormDocument;
-    submissionDoc: { templateSnapshot: string | null; data: Record<string, unknown> };
+    submissionDoc: { templateSnapshot: string | null; data: Record<string, unknown>; serialNumber?: number | null };
     formData: Record<string, string>;
     userEmail: string;
     resolvedRecipients?: Record<string, string>;
@@ -574,6 +578,8 @@ export class FormsService implements OnModuleInit {
         }
       }
     }
+    // Valores del sistema (`${serialNumber}`): ganan sobre los widgets.
+    Object.assign(labeledFormData, systemPlaceholderValues(submissionDoc));
     const interpolate = (text: string): string =>
       text.replace(/\$\{([^}]+)\}/g, (_, k) => labeledFormData[k] ?? '');
 
@@ -730,7 +736,7 @@ export class FormsService implements OnModuleInit {
    */
   private async tryBuildSubmissionPdfForTemplate(
     form: FormDocument,
-    submissionDoc: { templateSnapshot: string | null; data: Record<string, unknown> },
+    submissionDoc: { templateSnapshot: string | null; data: Record<string, unknown>; serialNumber?: number | null },
     tpl: Record<string, unknown>,
   ): Promise<import('../email/email.types').EmailAttachment | null> {
     const synthetic = {
@@ -738,13 +744,14 @@ export class FormsService implements OnModuleInit {
         (tpl.pdfTemplate as string | undefined)?.trim() ||
         submissionDoc.templateSnapshot,
       data: submissionDoc.data,
+      serialNumber: submissionDoc.serialNumber ?? null,
     };
     return this.tryBuildSubmissionPdf(form, synthetic, tpl);
   }
 
   private async tryBuildSubmissionPdf(
     form: FormDocument,
-    submissionDoc: { templateSnapshot: string | null; data: Record<string, unknown> },
+    submissionDoc: { templateSnapshot: string | null; data: Record<string, unknown>; serialNumber?: number | null },
     overrideTemplate?: Record<string, unknown>,
   ): Promise<import('../email/email.types').EmailAttachment | null> {
     const template = (overrideTemplate ?? form.emailTemplate ?? {}) as {
@@ -770,7 +777,11 @@ export class FormsService implements OnModuleInit {
     // Espejamos exactamente la función normalizeKey de src/utils/placeholders.ts.
     // Si esa función cambia, hay que sincronizar aquí también.
     const widgets = (form.schema as { widgets?: PlaceholderWidget[] }).widgets ?? [];
-    const { values, labeledValues } = buildPlaceholderValues(widgets, submissionDoc.data ?? {});
+    const { values, labeledValues } = buildPlaceholderValues(
+      widgets,
+      submissionDoc.data ?? {},
+      systemPlaceholderValues(submissionDoc),
+    );
 
     // Nombre del PDF adjunto: usa el pdfFilename configurado (con placeholders
     // interpolados) para que llegue con el mismo formato que Sara configuró en
@@ -928,6 +939,7 @@ export class FormsService implements OnModuleInit {
           (form.schema as { widgets?: Array<{ id: string; type: string; label?: string }> })
             .widgets ?? [],
         filesService,
+        extraValues: systemPlaceholderValues(submissionDoc),
       });
       const buffer = await pdfRenderer.htmlToPdfBuffer(html);
       return {

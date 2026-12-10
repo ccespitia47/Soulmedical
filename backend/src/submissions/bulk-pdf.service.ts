@@ -18,6 +18,7 @@ import { AdminActionType, AdminActionTargetType } from '../admin-audit/admin-act
 import { interpolatePdfTemplate } from './pdf-interpolator';
 import { encryptedZip } from './zip-crypto';
 import { submissionPdfFilename, uniqueFilenames } from './pdf-filename';
+import { systemPlaceholderValues } from '../forms/placeholder-values';
 
 const MAX_PDFS = 500;
 const RENDER_CONCURRENCY = 3;
@@ -63,6 +64,22 @@ export class BulkPdfService {
     private readonly audit: AdminAuditService,
   ) {}
 
+  /**
+   * PDF de UNA plantilla (HTML con `${campo}`) para un envío, renderizado en
+   * el servidor. Lo usan las tareas cuando la plantilla lleva
+   * `${serialNumber}`: el navegador arma su PDF antes de conocer el número.
+   */
+  async renderTemplatePdf(input: {
+    template: string;
+    data: Record<string, unknown>;
+    widgets: Array<{ id: string; type: string; label?: string }>;
+    labeledValues?: Record<string, string>;
+    extraValues?: Record<string, string>;
+  }): Promise<Buffer> {
+    const html = await interpolatePdfTemplate({ ...input, filesService: this.filesService });
+    return this.pdfRenderer.htmlToPdfBuffer(html);
+  }
+
   async request(
     formId: string,
     userId: number,
@@ -99,7 +116,7 @@ export class BulkPdfService {
 
     let subs = (await this.submissionModel
       .find(query)
-      .select('templateSnapshot pdfFilename data formId submittedAt')
+      .select('templateSnapshot pdfFilename data formId submittedAt serialNumber')
       .sort({ submittedAt: -1 })
       .limit(MAX_PDFS)
       .lean()) as unknown as Array<any>;
@@ -128,6 +145,7 @@ export class BulkPdfService {
         data: sub.data,
         widgets,
         filesService: this.filesService,
+        extraValues: systemPlaceholderValues(sub),
       });
       const buffer = await this.pdfRenderer.htmlToPdfBuffer(html);
       const name = submissionPdfFilename(

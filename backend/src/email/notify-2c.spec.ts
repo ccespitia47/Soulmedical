@@ -62,7 +62,7 @@ describe('2c · FormNotifyService', () => {
     emailBody: '<p>${nombre}</p>',
     toRecipients: [{ type: 'group', id: 'g', group: 'coordinator' }],
   };
-  function build(opts: { access?: boolean; templates?: unknown[] } = {}) {
+  function build(opts: { access?: boolean; templates?: unknown[]; submission?: Record<string, unknown> | null } = {}) {
     const forms = {
       assertFormAccess: jest.fn(async () => {
         if (opts.access === false) throw new ForbiddenException();
@@ -76,7 +76,14 @@ describe('2c · FormNotifyService', () => {
       ]),
     };
     const email = { sendEmail: jest.fn(async () => ({ success: true, message: 'ok', recipients: 1 })) };
-    const svc = new FormNotifyService(forms as never, users as never, email as never);
+    // Imita connection.collection('form_submissions').findOne(filtro).
+    const findOne = jest.fn(async (filter: Record<string, unknown>) => {
+      const s = opts.submission;
+      if (!s) return null;
+      return Object.entries(filter).every(([k, v]) => s[k] === v) ? s : null;
+    });
+    const connection = { collection: jest.fn(() => ({ findOne })) };
+    const svc = new FormNotifyService(forms as never, users as never, email as never, connection as never);
     return { svc, forms, email };
   }
   const user = { id: 7, role: 'user' };
@@ -98,6 +105,27 @@ describe('2c · FormNotifyService', () => {
     await svc.notify('f1', body as never, user);
     const sent = (email.sendEmail.mock.calls[0] as unknown[])[0] as Record<string, unknown>;
     expect(JSON.stringify(sent)).not.toContain('evil@x.com');
+  });
+
+  it('${serialNumber} sale del registro guardado del propio usuario, nunca del navegador', async () => {
+    const tpl = { ...template, subject: 'Registro N° ${serialNumber}', emailBody: '<p>${serialNumber}</p>' };
+    const sub = { _id: 's1', formId: 'f1', submittedById: 7, serialNumber: 42 };
+    const { svc, email } = build({ templates: [tpl], submission: sub });
+    await svc.notify('f1', { templateId: 'tpl-0', formData: { serialNumber: '999' }, submissionId: 's1' }, user);
+    const sent = (email.sendEmail.mock.calls[0] as unknown[])[0] as Record<string, unknown>;
+    expect(sent.subject).toBe('Registro N° 42');
+    expect(sent.emailBody).toBe('<p>42</p>');
+  });
+
+  it('${serialNumber} queda vacío si el registro es de otro usuario o no llega submissionId', async () => {
+    const tpl = { ...template, subject: 'N° ${serialNumber}' };
+    const ajeno = { _id: 's1', formId: 'f1', submittedById: 99, serialNumber: 42 };
+    const a = build({ templates: [tpl], submission: ajeno });
+    await a.svc.notify('f1', { templateId: 'tpl-0', formData: { serialNumber: '999' }, submissionId: 's1' }, user);
+    expect(((a.email.sendEmail.mock.calls[0] as unknown[])[0] as Record<string, unknown>).subject).toBe('N° ');
+    const b = build({ templates: [tpl] });
+    await b.svc.notify('f1', { templateId: 'tpl-0', formData: { serialNumber: '999' } }, user);
+    expect(((b.email.sendEmail.mock.calls[0] as unknown[])[0] as Record<string, unknown>).subject).toBe('N° ');
   });
 
   it('sin acceso al formulario → 403; plantilla inexistente o desactivada → 404', async () => {

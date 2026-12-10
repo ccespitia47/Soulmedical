@@ -35,6 +35,7 @@ export type TaskRecipientDto = {
 
 export type TaskSubmissionDto = {
   id: string;
+  serialNumber: number | null;
   submittedAt: string;
   userName: string;
   hasPdf: boolean;
