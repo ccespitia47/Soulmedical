@@ -16,6 +16,7 @@ function makeUser(overrides: Partial<User> = {}): User {
     totpSecret: 'SECRETO2FA',
     totpEnabled: true,
     totpLastStep: 123,
+    totpExempt: false,
     tokenVersion: 0,
     documentNumber: null,
     createdAt: new Date(),

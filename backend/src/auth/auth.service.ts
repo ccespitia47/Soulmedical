@@ -4,6 +4,7 @@ import {
   UnauthorizedException,
   BadRequestException,
   InternalServerErrorException,
+  Logger,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { randomBytes } from 'crypto';
@@ -29,6 +30,8 @@ function dummyPasswordHash(): Promise<string> {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private usersService: UsersService,
     private jwtService: JwtService,
@@ -73,6 +76,12 @@ export class AuthService {
     }
     if (!user.isActive) {
       throw new UnauthorizedException('Credenciales incorrectas');
+    }
+
+    // Cuenta exenta del 2FA (integración): entra solo con contraseña.
+    if (user.totpExempt) {
+      this.logger.warn(`Login sin 2FA (cuenta exenta) user=${user.id}`);
+      return this.issueFinalToken(user.id);
     }
 
     // 2FA ya configurado y activo → pide el código TOTP.

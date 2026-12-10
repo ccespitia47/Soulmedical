@@ -55,6 +55,12 @@ export class User {
   @Column({ type: 'integer', nullable: true })
   totpLastStep: number | null;
 
+  // Excepción al 2FA obligatorio, pensada para UNA cuenta de integración.
+  // Solo se activa directo en la BD (no hay endpoint ni pantalla que la
+  // cambie): UPDATE users SET "totpExempt" = true WHERE email = '...'.
+  @Column({ default: false })
+  totpExempt: boolean;
+
   // Se incrementa al cambiar contraseña, desactivar, eliminar o reiniciar el
   // 2FA. Las sesiones llevan el valor con el que se emitieron (`tv`) y
   // JwtStrategy rechaza las que no coinciden.
